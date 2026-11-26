@@ -4,12 +4,13 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-11-15 22:05';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-11-26 21:40';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
   const STUDENTS = window.BA_STUDENTS || {};
   const AVATARS = window.BA_AVATARS || null;
+  window.__BA_AVATAR_FB = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='%23e9eef8'/><text x='60' y='80' font-size='58' text-anchor='middle' fill='%23aab7cd'>?</text></svg>";
   const BY_ID = {};
   INDEX.forEach(function (s) { BY_ID[s.id] = s; });
 
@@ -114,9 +115,15 @@
   }
 
   // 同步来的学生头像存的是 data URI
+  const AVATAR_FB = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><rect width='120' height='120' fill='%23e9eef8'/><text x='60' y='80' font-size='58' text-anchor='middle' fill='%23aab7cd'>?</text></svg>";
+
   function avatarOf(s) {
-    if (s && s.avatar) return s.avatar;
-    return avatar(s ? s.id : '');
+    if (!s) return avatar('');
+    if (s.avatar) return s.avatar;
+    // 同步来的学生：摘要在旧版本里没有头像字段，回详情对象里取
+    const full = STUDENTS[s.id];
+    if (full && full.avatar) return full.avatar;
+    return avatar(s.id);
   }
 
   // 同步来的学生没有「站位 / 战术作用」的文字映射时，直接显示 WIKI 上的文字图片
@@ -262,7 +269,7 @@
   function cardHTML(s) {
     return '' +
       '<button class="card" data-act="open" data-id="' + s.id + '">' +
-        '<img loading="lazy" src="' + avatarOf(s) + '" alt="' + esc(s.name) + '">' +
+        '<img loading="lazy" src="' + avatarOf(s) + '" alt="' + esc(s.name) + '" onerror="this.onerror=null;this.src=window.__BA_AVATAR_FB">' +
         '<span class="scrim"></span>' +
         (isNewStudent(s) ? '<span class="newbadge">NEW</span>'
           : (isUpdatedStudent(s) ? '<span class="newbadge upd">更新</span>' : '')) +

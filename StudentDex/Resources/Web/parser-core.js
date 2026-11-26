@@ -711,7 +711,8 @@
       weaponType: s.weaponType,
       releaseDate: s.releaseDate,
       aliases: s.aliases,
-      club: s.club
+      club: s.club,
+      avatar: s.avatar || ''
     };
   }
 

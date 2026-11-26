@@ -1,0 +1,12 @@
+﻿{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390, "height": 844, "dpr": 2, "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});",
+  "shots": [
+    { "name": "A1", "wait": 3000, "after": 200,
+      "js": "(function(){var png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';var full={id:900001,contentId:1,name:'乌拉拉',rarity:2,school:'狂猎艺术',role:'辅助',attack:'爆炸',defense:'特殊装甲',position:'BACK',tactic:'SPECIAL',weaponType:'AR',releaseDate:'2026/11/25',aliases:[],club:'狂猎艺术',avatar:png,isNew:true,syncedAt:Date.now()};var sum={id:900001,name:'乌拉拉',rarity:2,school:'狂猎艺术',role:'辅助',attack:'爆炸',defense:'特殊装甲',position:'BACK',tactic:'SPECIAL',weaponType:'AR',releaseDate:'2026/11/25',aliases:[],club:'狂猎艺术'};localStorage.setItem('ba_test_store',JSON.stringify({version:1,students:{'900001':full},index:[sum],stamps:{}}));return {seeded:true}})()" },
+    { "name": "A2-reload", "url": "http://127.0.0.1:8123/_test-update.html?keep=1", "wait": 5000, "after": 300,
+      "js": "(function(){var c=document.querySelector('.card[data-id=\"900001\"]');if(!c)return{noCard:true,total:document.querySelectorAll('.card').length};var img=c.querySelector('img');return {total:document.querySelectorAll('.card').length,src:(img?img.src:'').slice(0,40),isData:(img?img.src.indexOf('data:')===0:false),newBadge:(c.querySelector('.newbadge')||{}).textContent}})()" },
+    { "name": "A3-shot", "after": 300, "wait": 100, "js": "'x'" }
+  ]
+}
