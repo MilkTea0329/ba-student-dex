@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-11-26 21:40';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-14 23:30';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -838,6 +838,7 @@
       date: meta.date || (meta.created_at ? fmtDate(meta.created_at) : ''),
       source: meta.url || ''
     };
+    const detail = NT.detail;
     renderNoticeOverlay();
 
     const url = 'https://www.gamekee.com/v1/content/detail/' + id;
@@ -845,6 +846,7 @@
       ? window.BAFetch.json(url, { 'game-alias': 'ba' })
       : fetch(url).then(function (r) { return r.json(); });
     call.then(function (j) {
+      if (NT.detail !== detail) return null; // 已关闭/切到别的公告
       const d = (j && j.data) || {};
       const cdn = d.content_cdn ? ('https:' + d.content_cdn) : '';
       // 保留点进来时的标题（活动名）；只有没传标题时才用正文标题
@@ -855,17 +857,20 @@
         ? window.BAFetch.text(cdn, { Referer: 'https://www.gamekee.com/' })
         : fetch(cdn).then(function (r) { return r.text(); });
       return getCdn.then(function (txt) {
+        if (NT.detail !== detail) return;
         const o = JSON.parse(txt);
         const inner = typeof o.content === 'string' ? JSON.parse(o.content) : o;
-        NT.detail.html = ntRender(inner);
-        NT.detail.loading = false;
+        detail.html = ntRender(inner);
+        detail.loading = false;
       });
     }).catch(function (e) {
-      NT.detail.loading = false;
-      NT.detail.html = '<div class="empty">公告加载失败</div>';
+      if (NT.detail !== detail) return;
+      detail.loading = false;
+      detail.html = '<div class="empty">公告加载失败</div>';
     }).then(function () {
-      NT.detail.loading = false;
-      if (NT.detail && String(NT.detail.id) === String(id)) renderNoticeOverlay();
+      if (NT.detail !== detail) return;
+      detail.loading = false;
+      renderNoticeOverlay();
     });
   }
 
@@ -2715,9 +2720,26 @@
           STUDENTS[summary.id] = merged;
           if (!BY_ID[summary.id].tactic && merged.tactic) BY_ID[summary.id].tactic = merged.tactic;
           if (!BY_ID[summary.id].position && merged.position) BY_ID[summary.id].position = merged.position;
+          if (!BY_ID[summary.id].avatar && merged.avatar) BY_ID[summary.id].avatar = merged.avatar;
           BY_ID[summary.id].isUpdated = full.isUpdated;
           BY_ID[summary.id].updatedSyncedAt = full.updatedSyncedAt;
           updated++;
+        } else if (full) {
+          // 同步新增的学生（或头像等字段被回填后再次合并）：刷新摘要与详情，
+          // 但不打「更新」角标
+          const prev = BY_ID[summary.id];
+          const next = Object.assign({}, summary);
+          ['tactic', 'position', 'avatar', 'tacticImage', 'positionImage'].forEach(function (k) {
+            if (!next[k] && prev[k]) next[k] = prev[k];
+          });
+          Object.assign(prev, next);
+          const old = STUDENTS[summary.id];
+          const merged = Object.assign({}, old, full);
+          if (old && !full.avatar && old.avatar) merged.avatar = old.avatar;
+          STUDENTS[summary.id] = merged;
+          if (!prev.avatar && merged.avatar) prev.avatar = merged.avatar;
+          prev.isNew = full.isNew;
+          prev.syncedAt = full.syncedAt;
         }
         return;
       }
@@ -2750,18 +2772,34 @@
     return Object.assign({ known: knownIds(), updated: knownUpdated() }, extra || {});
   }
 
-  function afterSync(result) {
-    if (!result || !result.ok) return;
-    if (!result.added && !result.updated) return;
+  function refreshFromOverlay() {
+    if (!window.BASync || !window.BASync.load) return;
     window.BASync.load().then(function (ov) {
       mergeOverlay(ov);
       if (state.detail) rerenderBody(); else render();
-      const parts = [];
-      if (result.added) parts.push('新增 ' + result.added + ' 名学生');
-      if (result.updated) parts.push('更新 ' + result.updated + ' 名学生的资料');
-      let msg = '已' + parts.join('，');
-      if (result.remaining > 0) msg += '（还有 ' + result.remaining + ' 名，下次启动继续）';
-      toast(msg);
+    });
+  }
+
+  function afterSync(result) {
+    if (!result || !result.ok) return;
+    window.BASync.load().then(function (ov) {
+      mergeOverlay(ov);
+      if (state.detail) rerenderBody(); else render();
+      if (result.added || result.updated) {
+        const parts = [];
+        if (result.added) parts.push('新增 ' + result.added + ' 名学生');
+        if (result.updated) parts.push('更新 ' + result.updated + ' 名学生的资料');
+        let msg = '已' + parts.join('，');
+        if (result.remaining > 0) msg += '（还有 ' + result.remaining + ' 名，下次启动继续）';
+        toast(msg);
+      }
+      // 顺带补抓同步学生缺失的头像（同步时失败 / 旧版本更新时被清空）
+      if (window.BASync.repairAvatars) {
+        window.BASync.repairAvatars().then(function (n) {
+          if (!n) return;
+          refreshFromOverlay();
+        });
+      }
     });
   }
 
@@ -2791,6 +2829,12 @@
     if (window.BASync && window.BASync.available()) {
       // 等首屏渲染完再联网，避免拖慢启动
       setTimeout(function () { window.BASync.check(syncOpts()).then(afterSync); }, 1200);
+      // 若同步没在跑（已检查过/离线/失败），也补一次缺失头像
+      setTimeout(function () {
+        if (window.BASync.state && window.BASync.state.running) return;
+        if (!window.BASync.repairAvatars) return;
+        window.BASync.repairAvatars().then(function (n) { if (n) refreshFromOverlay(); });
+      }, 4000);
     }
     // 版本检查：每次启动跑一次，失败静默
     setTimeout(function () { checkForUpdate(false); }, 2600);

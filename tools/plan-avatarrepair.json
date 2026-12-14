@@ -1,0 +1,17 @@
+﻿{
+  "url": "http://127.0.0.1:8123/_test-update.html?keep=1",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});if(location.search.indexOf('keep=1')>=0&&!localStorage.getItem('ba_test_seeded')){localStorage.setItem('ba_test_seeded','1');var full1={id:229076,contentId:730560,name:'学美',rarity:2,school:'狂猎艺术',role:'坦克',attack:'爆炸',defense:'特殊装甲',position:'FRONT',tactic:'STRIKER',weaponType:'SMG',releaseDate:'2026/11/25',aliases:['议长'],club:'狂猎艺术',avatarRemote:'https://cdnimg-v2.gamekee.com/wiki2.0/pro/829/images/w_404/h_456/1609130/2026/10/25/85251286mww10yw0.png',isNew:true,syncedAt:Date.now()};var full2={id:196518,contentId:680448,name:'志美子（魔法）',rarity:3,school:'三一综合学园',role:'输出',attack:'爆炸',defense:'轻装甲',position:'BACK',tactic:'SPECIAL',weaponType:'AR',releaseDate:'2026/11/25',aliases:[],club:'图书管理部',avatarRemote:'https://cdnimg-v2.gamekee.com/wiki2.0/pro/829/images/w_404/h_456/1609130/2026/11/9/69735751mxfxh5hf.png',isUpdated:true,updatedSyncedAt:Date.now()};var sum1={id:229076,name:'学美',rarity:2,school:'狂猎艺术',role:'坦克',attack:'爆炸',defense:'特殊装甲',position:'FRONT',tactic:'STRIKER',weaponType:'SMG',releaseDate:'2026/11/25',aliases:['议长'],club:'狂猎艺术'};var sum2={id:196518,name:'志美子（魔法）',rarity:3,school:'三一综合学园',role:'输出',attack:'爆炸',defense:'轻装甲',position:'BACK',tactic:'SPECIAL',weaponType:'AR',releaseDate:'2026/11/25',aliases:[],club:'图书管理部'};localStorage.setItem('ba_test_store',JSON.stringify({version:1,students:{'229076':full1,'196518':full2},index:[sum1,sum2],stamps:{}}));}",
+  "shots": [
+    { "name": "R1", "wait": 2500, "after": 100,
+      "js": "(function(){return {idx:window.BA_INDEX.length,cards:document.querySelectorAll('.card').length,errs:window.__errs}})()" },
+    { "name": "R2-repair", "after": 100,
+      "js": "(function(){return window.BASync.repairAvatars().then(function(n){var ov=JSON.parse(localStorage.getItem('ba_test_store')||'{}');var out={fixed:n};[229076,196518].forEach(function(id){var s=(ov.students||{})[id];out[id]=s?{hasAvatar:!!s.avatar,len:(s.avatar||'').length,sumAvatar:!!((ov.index||[]).filter(function(x){return x.id===id})[0]||{}).avatar}:null});return out})})()" },
+    { "name": "R3-reload", "url": "http://127.0.0.1:8123/_test-update.html?keep=1", "wait": 3000, "after": 100,
+      "js": "(function(){var c1=document.querySelector('.card[data-id=\"229076\"]'), c2=document.querySelector('.card[data-id=\"196518\"]');function info(c){if(!c)return null;var i=c.querySelector('img');return {src:(i?i.src:'').slice(0,40),isData:!!i&&i.src.indexOf('data:')===0}}return {a:info(c1),b:info(c2),errs:window.__errs}})()" }
+  ]
+}
+

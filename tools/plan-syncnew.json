@@ -1,0 +1,12 @@
+﻿{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390, "height": 844, "dpr": 2, "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});",
+  "shots": [
+    { "name": "S1", "wait": 4000, "after": 300,
+      "js": "(function(){return {idx:window.BA_INDEX.length,has:!!window.BA_STUDENTS[229076],errs:window.__errs}})()" },
+    { "name": "S2-sync", "wait": 60000, "after": 300,
+      "js": "(function(){var raw=localStorage.getItem('ba_test_store')||'';var ov=null;try{ov=JSON.parse(raw)}catch(e){};if(!ov)return{noOv:true,len:raw.length};var out={};[196518,229076,229077].forEach(function(id){var s=(ov.students||{})[id];out[id]=s?{name:s.name,hasAvatar:!!s.avatar,avatarLen:(s.avatar||'').length,isNew:!!s.isNew,isUpdated:!!s.isUpdated,avatarRemote:(s.avatarRemote||'').slice(0,60)}:'not in ov'}) ;return {idx:window.BA_INDEX.length,ovIdx:(ov.index||[]).length,out,errs:window.__errs}})()" },
+    { "name": "S3-shot", "after": 400, "wait": 100, "js": "'x'" }
+  ]
+}

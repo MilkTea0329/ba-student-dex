@@ -1,0 +1,9 @@
+﻿{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390, "height": 844, "dpr": 2, "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});",
+  "shots": [
+    { "name": "W1", "wait": 300000, "after": 300,
+      "js": "(function(){var raw=localStorage.getItem('ba_test_store')||'';var ov=null;try{ov=JSON.parse(raw)}catch(e){};var out={};if(ov){[196518,229076,229077].forEach(function(id){var s=(ov.students||{})[id];out[id]=s?{name:s.name,hasAvatar:!!s.avatar,avatarLen:(s.avatar||'').length,isNew:!!s.isNew,isUpdated:!!s.isUpdated,avatarRemote:(s.avatarRemote||'').slice(0,70)}:'not in ov'})}return {len:raw.length,idx:window.BA_INDEX.length,state:window.BASync.state,out,errs:window.__errs}})()" }
+  ]
+}

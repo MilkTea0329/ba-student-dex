@@ -20,6 +20,14 @@
   var RUN_TIMEOUT = 10 * 60 * 1000;    // 一次同步最多跑 10 分钟（每个学生完成会刷新）
   var MAX_NEW_PER_RUN = 200;           // 正常情况下一次同步完，只有极端积压才会分批
 
+  // 内置学生（打包在 App 里的那 281 名）：模块加载时快照一次。
+  // 之后 app.js 会把同步学生也合并进 BA_STUDENTS，不能再靠它区分。
+  var BUNDLED = {};
+  (function () {
+    var st = root.BA_STUDENTS || {};
+    Object.keys(st).forEach(function (id) { BUNDLED[id] = 1; });
+  })();
+
   var seq = 0;
   var pending = {};
   var decoder = (typeof TextDecoder !== 'undefined') ? new TextDecoder('utf-8') : null;
@@ -203,7 +211,12 @@
         if (r.bytes[0] === 0x3c) return ''; // '<' => 反爬页面
         return downscale(r.bytes, maxW, mime);
       })
-      .catch(function () { return ''; });
+      .catch(function () { return ''; })
+      .then(function (v) {
+        // 失败的结果不进缓存：否则本进程内同一张图会永远拿不到，修复流程也没法重试
+        if (!v) delete imgCache[url];
+        return v;
+      });
     imgCache[url] = p;
     return p;
   }
@@ -340,7 +353,7 @@
   function check(opts) {
     opts = opts || {};
     if (!hasBridge()) return Promise.resolve({ ok: false, reason: 'no-bridge' });
-    if (state.running) return Promise.resolve({ ok: false, reason: 'busy' });
+    if (state.running || repairBusy) return Promise.resolve({ ok: false, reason: 'busy' });
     var now = Date.now();
     if (!opts.force && state.lastCheck && (now - state.lastCheck) < CHECK_INTERVAL) {
       return Promise.resolve({ ok: false, reason: 'throttled' });
@@ -435,7 +448,15 @@
             return buildStudent(item).then(function (s) {
               if (isChanged[item.id]) {
                 // 已有学生：保留内置的立绘与头像，避免被空值覆盖
-                delete s.avatar;
+                // 但同步新增的学生（不在内置数据里）没有本地头像文件可退，
+                // 必须保留这次或上次抓到的头像，否则更新一次后缩略图就变空
+                var prevStu = ov.students[s.id];
+                var bundled = BUNDLED[s.id];
+                if (bundled) {
+                  delete s.avatar;
+                } else if (!s.avatar && prevStu && prevStu.avatar) {
+                  s.avatar = prevStu.avatar;
+                }
                 s.portraits = [];
                 s.isUpdated = true;
                 s.updatedSyncedAt = now;
@@ -490,10 +511,46 @@
       });
   }
 
+  // 修复同步进来的学生缺失的头像（同步时抓取失败、或旧版本更新时被清空）
+  // 只处理「本地没有内置头像文件」的学生：有 avatarRemote 就重新拉一次
+  var repairBusy = false;
+  function repairAvatars() {
+    if (!hasBridge() || repairBusy) return Promise.resolve(0);
+    repairBusy = true;
+    return loadOverlay().then(function (ov) {
+      if (!ov || !ov.students) { repairBusy = false; return 0; }
+      var missing = [];
+      Object.keys(ov.students).forEach(function (id) {
+        var s = ov.students[id];
+        if (!s || s.avatar || !s.avatarRemote) return;
+        if (BUNDLED[s.id]) return; // 内置学生有本地头像文件
+        missing.push(s);
+      });
+      if (!missing.length) { repairBusy = false; return 0; }
+      var fixed = 0;
+      return mapLimit(missing, 3, function (s) {
+        return grabImage(s.avatarRemote, 320, 'image/jpeg').then(function (u) {
+          if (!u) return;
+          s.avatar = u;
+          fixed++;
+          (ov.index || []).forEach(function (x) {
+            if (x && String(x.id) === String(s.id)) x.avatar = u;
+          });
+        });
+      }).then(function () {
+        repairBusy = false;
+        if (!fixed) return 0;
+        ov.updatedAt = Date.now();
+        return saveOverlay(ov).then(function () { return fixed; });
+      });
+    }).catch(function () { repairBusy = false; return 0; });
+  }
+
   root.BASync = {
     available: hasBridge,
     load: loadOverlay,
     check: check,
+    repairAvatars: repairAvatars,
     state: state,
     reset: function () { state.lastCheck = 0; return rpc({ op: 'store', action: 'save', key: 'overlay', value: '' }); },
     onEvent: function (fn) { if (typeof fn === 'function') listeners.push(fn); },
