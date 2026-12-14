@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});window.addEventListener('unhandledrejection',function(e){window.__errs.push('rej:'+(e.reason&&e.reason.message||e.reason))});",
+  "shots": [
+    { "name": "C1", "wait": 3500, "after": 200,
+      "js": "(function(){document.querySelector('[data-tab=notice]').click();return 'ok'})()" },
+    { "name": "C2-open-close", "wait": 9000, "after": 200,
+      "js": "(function(){var c=document.querySelector('.ntcard');if(!c)return{noCard:true};c.click();setTimeout(function(){var b=document.querySelector('[data-act=nt-close]');if(b)b.click();},30);return 'ok'})()" },
+    { "name": "C3-check", "wait": 3000, "after": 200,
+      "js": "(function(){return {errs:window.__errs,overlay:!!document.getElementById('nt-view')}})()" }
+  ]
+}
