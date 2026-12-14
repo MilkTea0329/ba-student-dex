@@ -215,6 +215,7 @@ struct WebShell: UIViewRepresentable {
         let webView = ShellWebView(frame: .zero, configuration: configuration)
         bridge.webView = webView
         context.coordinator.webView = webView
+        context.coordinator.installForegroundRefresh(webView)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.isOpaque = false
@@ -239,6 +240,26 @@ struct WebShell: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         weak var webView: WKWebView?
         var bridge: BridgeHandler?
+        private var foregroundObserver: NSObjectProtocol?
+
+        /// 回到前台时通知网页刷新总览（活动 / 卡池）
+        func installForegroundRefresh(_ webView: WKWebView) {
+            foregroundObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.willEnterForegroundNotification,
+                object: nil,
+                queue: .main
+            ) { [weak webView] _ in
+                webView?.evaluateJavaScript(
+                    "window.__baOnForeground && window.__baOnForeground();",
+                    completionHandler: nil)
+            }
+        }
+
+        deinit {
+            if let observer = foregroundObserver {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
 
         /// Keep the local bundle inside the app; open outside links in Safari.
         func webView(_ webView: WKWebView,

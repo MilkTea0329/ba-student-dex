@@ -1,0 +1,40 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});try{var old={list:[{id:1,title:'STALE_ACT',begin_at:1,end_at:2,activity_kind_id:14,activity_kind_name:'活动',picture:''}],at:Date.now()};var oldp={list:[{id:1,name:'STALE_POOL',name_alias:'x',start_at:1,end_at:2,tag_id:'6'}],at:Date.now()};[15,16,17].forEach(function(id){localStorage.setItem('ba.act.'+id,JSON.stringify(old));localStorage.setItem('ba.pool.'+id,JSON.stringify(oldp));});}catch(e){}",
+  "shots": [
+    {
+      "name": "OV1-before",
+      "wait": 1800,
+      "after": 100,
+      "js": "(function(){var a=JSON.parse(localStorage.getItem('ba.act.15')||'{}');return {actTitle:(a.list||[])[0].title,at:a.at}})()"
+    },
+    {
+      "name": "OV2-after",
+      "wait": 9000,
+      "after": 200,
+      "js": "(function(){var out={};[15,16,17].forEach(function(id){var a=JSON.parse(localStorage.getItem('ba.act.'+id)||'{}');var p=JSON.parse(localStorage.getItem('ba.pool.'+id)||'{}');out[id]={actLen:(a.list||[]).length,firstAct:(a.list||[])[0]?a.list[0].title.slice(0,20):null,poolLen:(p.list||[]).length,firstPool:(p.list||[])[0]?p.list[0].name:null,at:a.at,diff:Date.now()-(a.at||0)};});return {out,errs:window.__errs}})()"
+    },
+    {
+      "name": "OV3-overview",
+      "after": 400,
+      "wait": 100,
+      "js": "(function(){document.querySelector('[data-tab=overview]').click();return 'ok'})()"
+    },
+    {
+      "name": "OV4-overview-shot",
+      "after": 1500,
+      "wait": 200,
+      "js": "'x'"
+    },
+    {
+      "name": "OV5-foreground",
+      "after": 200,
+      "wait": 100,
+      "js": "(function(){var before=JSON.parse(localStorage.getItem('ba.act.15')||'{}').at;window.__baOnForeground&&window.__baOnForeground();return new Promise(function(r){setTimeout(function(){var after=JSON.parse(localStorage.getItem('ba.act.15')||'{}').at;r({before:before,after:after,changed:after!==before,errs:window.__errs})},15000)})})()"
+    }
+  ]
+}

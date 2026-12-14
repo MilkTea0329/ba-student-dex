@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-14 23:45';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-14 23:50';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -321,8 +321,8 @@
 
   function actCacheKey(id) { return 'ba.act.' + id; }
 
-  function loadActivities(force) {
-    const id = ACT.server;
+  function loadActivities(force, serverId) {
+    const id = serverId || ACT.server;
     const hit = ACT.data[id];
     if (!force && hit && (Date.now() - hit.at) < ACT_CACHE_MS) return Promise.resolve(hit.list);
     if (ACT.loading[id]) return ACT.loading[id];
@@ -403,8 +403,8 @@
     return list;
   }
 
-  function loadPools(force) {
-    const id = ACT.server;
+  function loadPools(force, serverId) {
+    const id = serverId || ACT.server;
     const hit = POOL.data[id];
     if (!force && hit && (Date.now() - hit.at) < ACT_CACHE_MS) return Promise.resolve(hit.list);
     if (POOL.loading[id]) return POOL.loading[id];
@@ -427,6 +427,28 @@
     return String((x && x.tag_id) || '').split(',')
       .map(function (v) { return Number(String(v).trim()); })
       .filter(function (v) { return v > 0; });
+  }
+
+  // 总览（活动 + 卡池）：每次打开 App / 回到前台时强制刷新三个服务器
+  let overviewRefreshing = false;
+  let overviewRefreshAt = 0;
+  function refreshOverviewData() {
+    if (overviewRefreshing) return Promise.resolve();
+    const now = Date.now();
+    if (now - overviewRefreshAt < 5000) return Promise.resolve();
+    overviewRefreshing = true;
+    overviewRefreshAt = now;
+    const jobs = [];
+    SERVERS.forEach(function (sv) {
+      jobs.push(loadActivities(true, sv.id));
+      jobs.push(loadPools(true, sv.id));
+    });
+    return Promise.all(jobs).then(function () {
+      overviewRefreshing = false;
+      if (state.tab === 'overview') rerenderOverview();
+    }, function () {
+      overviewRefreshing = false;
+    });
   }
 
   function fmtDate(ts, withTime) {
@@ -2826,6 +2848,15 @@
     render();
     const boot = document.getElementById('boot');
     if (boot) boot.remove();
+    // 总览数据：每次启动都强制刷新（先用本地缓存渲染，再在后台更新）
+    setTimeout(function () { refreshOverviewData(); }, 400);
+    window.__baOnForeground = function () { refreshOverviewData(); };
+    if (!window.__baVisibilityBound) {
+      window.__baVisibilityBound = true;
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') refreshOverviewData();
+      });
+    }
     if (window.BASync && window.BASync.available()) {
       // 等首屏渲染完再联网，避免拖慢启动
       setTimeout(function () { window.BASync.check(syncOpts()).then(afterSync); }, 1200);
