@@ -1,0 +1,23 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/glass",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});",
+  "shots": [
+    { "name": "S1-light-safe", "wait": 3600, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}document.documentElement.style.setProperty('--safe-t','47px');return {errs:window.__errs}})()" },
+    { "name": "S2-light-shot", "after": 400, "wait": 100, "js": "'x'" },
+    { "name": "S3-dark-safe", "media": "dark", "after": 400, "wait": 100,
+      "js": "(function(){document.documentElement.style.setProperty('--safe-t','47px');return 'ok'})()" },
+    { "name": "S4-dark-shot", "media": "dark", "after": 400, "wait": 100, "js": "'x'" },
+    { "name": "S5-notice", "media": "dark", "after": 600, "wait": 100,
+      "js": "(function(){document.querySelector('[data-tab=notice]').click();return 'ok'})()" },
+    { "name": "S6-notice-dark", "media": "dark", "after": 6000, "wait": 200,
+      "js": "(function(){var c=document.querySelector('.ntcard');if(c)c.click();return 'ok'})()" },
+    { "name": "S7-notice-detail", "media": "dark", "after": 5000, "wait": 200, "js": "'x'" },
+    { "name": "S8-errs", "after": 400, "wait": 100,
+      "js": "(function(){return {errs:window.__errs}})()" }
+  ]
+}

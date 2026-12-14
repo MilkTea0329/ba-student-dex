@@ -1201,14 +1201,16 @@ body { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 34px); }
 }
 .toast { bottom: calc(var(--tabbar-h) + var(--safe-b) + 46px) !important; }
 
-/* 顶部悬浮玻璃栏 */
+/* 顶部玻璃栏：从屏幕最顶端（包含状态栏）连续铺下来，
+   整块一个材质，避免状态栏与标题区之间出现色块/接缝 */
 .topbar {
-  top: calc(var(--safe-t) + 6px);
-  margin: calc(var(--safe-t) + 6px) 10px 0;
-  padding: 12px 14px 10px;
-  border-radius: 24px;
+  top: 0;
+  margin: 0;
+  padding: calc(var(--safe-t) + 12px) 16px 12px;
+  border-radius: 0 0 26px 26px;
   background: var(--glass-strong);
-  border: 1px solid var(--glass-border);
+  border: 0;
+  border-bottom: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow), var(--glass-inner);
   -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
   backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
@@ -1381,18 +1383,4 @@ body { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 34px); }
       radial-gradient(ellipse 90% 42% at 6% -6%, rgba(58, 96, 190, 0.30), transparent 62%),
       radial-gradient(ellipse 80% 40% at 102% 0%, rgba(112, 78, 180, 0.22), transparent 62%);
   }
-}
-
-/* 状态栏区域也用同一材质盖住，避免滚动内容跑到状态栏下面 */
-.topbar::before {
-  content: '';
-  position: absolute;
-  left: -10px; right: -10px;
-  bottom: 100%;
-  height: calc(var(--safe-t) + 8px);
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
-  backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
-  border-radius: 24px 24px 0 0;
-  pointer-events: none;
 }
