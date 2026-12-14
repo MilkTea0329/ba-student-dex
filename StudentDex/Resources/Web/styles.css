@@ -1125,3 +1125,274 @@ a { color: var(--accent); text-decoration: none; }
 }
 .rserver.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 
+
+
+/* =====================================================================
+   Liquid Glass（仿 iOS 26 液态玻璃材质）
+   说明：App 的界面由 WKWebView 渲染的网页构成，Apple 的 Liquid Glass
+   材质（UIGlassEffect / .glassEffect）只对原生视图开放，网页内容拿不到。
+   这里用 backdrop-filter + 高光描边 + 内阴影做出接近的玻璃质感，
+   覆盖顶栏、底栏、分段控件、标签、搜索框、弹层、弹窗与卡片。
+   ===================================================================== */
+:root {
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.76);
+  --glass-weak: rgba(255, 255, 255, 0.44);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-edge: rgba(16, 27, 45, 0.12);
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.88), inset 0 -1px 0 rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 12px 34px rgba(19, 38, 70, 0.16), 0 2px 6px rgba(19, 38, 70, 0.08);
+  --glass-shadow-sm: 0 4px 14px rgba(19, 38, 70, 0.10), 0 1px 3px rgba(19, 38, 70, 0.06);
+  --glass-blur: 24px;
+  --glass-sat: 190%;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass: rgba(26, 36, 58, 0.58);
+    --glass-strong: rgba(30, 41, 66, 0.78);
+    --glass-weak: rgba(26, 36, 58, 0.46);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --glass-edge: rgba(0, 0, 0, 0.42);
+    --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+    --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.52), 0 2px 6px rgba(0, 0, 0, 0.35);
+    --glass-shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* 让玻璃后面有一点颜色，模糊才看得出来 */
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 90% 42% at 6% -6%, rgba(116, 164, 255, 0.34), transparent 62%),
+    radial-gradient(ellipse 80% 40% at 102% 0%, rgba(186, 148, 255, 0.26), transparent 62%),
+    radial-gradient(ellipse 70% 36% at 50% 104%, rgba(96, 206, 214, 0.18), transparent 60%);
+  background-repeat: no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    background-image:
+      radial-gradient(ellipse 90% 42% at 6% -6%, rgba(58, 96, 190, 0.34), transparent 62%),
+      radial-gradient(ellipse 80% 40% at 102% 0%, rgba(112, 78, 180, 0.28), transparent 62%),
+      radial-gradient(ellipse 70% 36% at 50% 104%, rgba(40, 130, 150, 0.16), transparent 60%);
+  }
+}
+
+/* 底部悬浮胶囊导航 */
+body { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 34px); }
+.tabbar {
+  left: 12px; right: 12px;
+  bottom: calc(var(--safe-b) + 8px);
+  padding: 6px;
+  border-radius: 28px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+  -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(26px);
+  backdrop-filter: saturate(var(--glass-sat)) blur(26px);
+  overflow: hidden;
+}
+.tabbar button { border-radius: 21px; transition: color 0.15s, background 0.18s; }
+.tabbar button.on {
+  background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.08));
+  color: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  .tabbar button.on { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.03)); }
+}
+.toast { bottom: calc(var(--tabbar-h) + var(--safe-b) + 46px) !important; }
+
+/* 顶部悬浮玻璃栏 */
+.topbar {
+  top: calc(var(--safe-t) + 6px);
+  margin: calc(var(--safe-t) + 6px) 10px 0;
+  padding: 12px 14px 10px;
+  border-radius: 24px;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+  -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
+  backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
+}
+.topbar.scrolled { border-bottom-color: var(--glass-border); }
+
+/* 分段控件：玻璃胶囊 */
+.segwrap {
+  position: static;
+  margin: 6px 0 0;
+  padding: 8px 0 0;
+  background: transparent;
+  border-bottom: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.detail .segwrap { position: sticky; top: 0; z-index: 15; }
+.seg {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 18px;
+  background: var(--glass-weak);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-sm), var(--glass-inner);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+}
+.seg button { border-radius: 14px; height: 32px; }
+.seg button.on {
+  background: var(--glass-strong);
+  color: var(--accent);
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(19, 38, 70, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+@media (prefers-color-scheme: dark) {
+  .seg button.on { box-shadow: 0 3px 10px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14); }
+}
+
+/* 搜索框 */
+.search {
+  background: var(--glass-weak);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  box-shadow: var(--glass-shadow-sm), inset 0 1px 0 rgba(255,255,255,.55);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+}
+@media (prefers-color-scheme: dark) {
+  .search { box-shadow: var(--glass-shadow-sm), inset 0 1px 0 rgba(255,255,255,.10); }
+}
+
+/* 胶囊标签 / 筛选 chips */
+.chip, .fchip, .rserver, .rseason {
+  background: var(--glass-weak);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-sm), inset 0 1px 0 rgba(255,255,255,.55);
+  -webkit-backdrop-filter: saturate(150%) blur(14px);
+  backdrop-filter: saturate(150%) blur(14px);
+}
+@media (prefers-color-scheme: dark) {
+  .chip, .fchip, .rserver, .rseason { box-shadow: var(--glass-shadow-sm), inset 0 1px 0 rgba(255,255,255,.10); }
+}
+.chip.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.fchip.on, .rserver.on, .rseason.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.fchip.on span, .rseason.on span { color: rgba(255,255,255,.88); }
+
+/* 卡片 / 面板：半透明 + 高光描边（不逐个加 backdrop-filter，避免滚动掉帧） */
+.panel, .stat-card, .list-row, .school-card, .actcard, .ntcard,
+.rankmeta, .rankcard, .morebtn, .sheet, .modal, .kvgrid, .tierchip {
+  background: var(--glass-weak);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-sm), inset 0 1px 0 rgba(255,255,255,.5);
+}
+@media (prefers-color-scheme: dark) {
+  .panel, .stat-card, .list-row, .school-card, .actcard, .ntcard,
+  .rankmeta, .rankcard, .morebtn, .sheet, .modal, .kvgrid, .tierchip {
+    box-shadow: var(--glass-shadow-sm), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+}
+.actcard .thumb, .ntcard .thumb { background: var(--card-2); }
+
+/* 弹层：筛选面板 / 通用弹窗 / 公告阅读页 */
+.sheet, .modal {
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-inner);
+  -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(30px);
+  backdrop-filter: saturate(var(--glass-sat)) blur(30px);
+}
+.sheet { border-radius: 28px 28px 0 0; }
+.sheet-body { background: transparent; }
+.sheet-foot {
+  background: transparent;
+  border-top: 1px solid var(--glass-edge);
+}
+.modal { border-radius: 26px; }
+.modal-body { background: transparent; }
+
+/* 按钮 */
+.btn.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), var(--accent));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 1px 0 rgba(255,255,255,.45);
+}
+.btn.ghost, .fchip {
+  background: var(--glass-weak);
+  border: 1px solid var(--glass-border);
+}
+
+/* 返回 / 收藏 圆形玻璃按钮 */
+.hero .navbtn, .nt-head .navbtn {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  -webkit-backdrop-filter: saturate(170%) blur(18px);
+  backdrop-filter: saturate(170%) blur(18px);
+}
+.nt-head .navbtn {
+  background: var(--glass-weak);
+  color: var(--ink);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow-sm), var(--glass-inner);
+}
+.nt-head {
+  background: var(--glass-strong);
+  border-bottom: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
+  backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
+}
+.nt-body { background: transparent; }
+
+/* 细节：详情页 / 公告页背景跟随主题色 */
+.detail, .nt-root { background: var(--bg); }
+
+/* 无障碍：系统开启「降低透明度」时退回不透明材质 */
+@media (prefers-reduced-transparency: reduce) {
+  .topbar, .tabbar, .seg, .search, .chip, .fchip, .rserver, .rseason,
+  .sheet, .modal, .btn.ghost, .morebtn, .hero .navbtn, .nt-head, .nt-head .navbtn,
+  .panel, .stat-card, .list-row, .school-card, .actcard, .ntcard, .rankmeta, .rankcard {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--card) !important;
+  }
+  .topbar, .tabbar, .sheet, .modal { background: var(--card) !important; }
+}
+
+/* 详情页 / 公告页：给玻璃元素一点背景层次 */
+.detail, .nt-root {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 90% 42% at 6% -6%, rgba(116, 164, 255, 0.26), transparent 62%),
+    radial-gradient(ellipse 80% 40% at 102% 0%, rgba(186, 148, 255, 0.20), transparent 62%);
+  background-repeat: no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+  .detail, .nt-root {
+    background-image:
+      radial-gradient(ellipse 90% 42% at 6% -6%, rgba(58, 96, 190, 0.30), transparent 62%),
+      radial-gradient(ellipse 80% 40% at 102% 0%, rgba(112, 78, 180, 0.22), transparent 62%);
+  }
+}
+
+/* 状态栏区域也用同一材质盖住，避免滚动内容跑到状态栏下面 */
+.topbar::before {
+  content: '';
+  position: absolute;
+  left: -10px; right: -10px;
+  bottom: 100%;
+  height: calc(var(--safe-t) + 8px);
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
+  backdrop-filter: saturate(var(--glass-sat)) blur(var(--glass-blur));
+  border-radius: 24px 24px 0 0;
+  pointer-events: none;
+}

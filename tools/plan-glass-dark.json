@@ -1,0 +1,25 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/glass",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});",
+  "shots": [
+    { "name": "D1-dark-students", "media": "dark", "wait": 3800, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}return {cards:document.querySelectorAll('.card').length}})()" },
+    { "name": "D2-dark-sheet", "media": "dark", "after": 700, "wait": 100,
+      "js": "(function(){document.querySelector('[data-act=filter-open]').click();return 'ok'})()" },
+    { "name": "D3-dark-sheet-shot", "media": "dark", "after": 600, "wait": 100, "js": "'x'" },
+    { "name": "D4-dark-close", "media": "dark", "after": 500, "wait": 100,
+      "js": "(function(){var b=document.querySelector('.sheet-foot .btn.primary');if(b)b.click();return 'ok'})()" },
+    { "name": "D5-dark-overview", "media": "dark", "after": 600, "wait": 100,
+      "js": "(function(){document.querySelector('[data-tab=overview]').click();return 'ok'})()" },
+    { "name": "D6-dark-overview-shot", "media": "dark", "after": 6000, "wait": 300, "js": "'x'" },
+    { "name": "D7-dark-more", "media": "dark", "after": 600, "wait": 100,
+      "js": "(function(){document.querySelector('[data-tab=more]').click();return 'ok'})()" },
+    { "name": "D8-dark-more-shot", "media": "dark", "after": 800, "wait": 200, "js": "'x'" },
+    { "name": "D9-errs", "media": "dark", "after": 300, "wait": 100,
+      "js": "(function(){return {errs:window.__errs}})()" }
+  ]
+}

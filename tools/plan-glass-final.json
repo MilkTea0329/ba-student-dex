@@ -1,0 +1,17 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/glass",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});",
+  "shots": [
+    { "name": "F1-final-light", "wait": 3800, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}return {errs:window.__errs}})()" },
+    { "name": "F2-final-dark", "media": "dark", "after": 500, "wait": 100,
+      "js": "(function(){return {errs:window.__errs}})()" },
+    { "name": "F3-final-overview", "after": 500, "wait": 100,
+      "js": "(function(){document.querySelector('[data-tab=overview]').click();return 'ok'})()" },
+    { "name": "F4-final-overview-shot", "after": 6000, "wait": 300, "js": "'x'" }
+  ]
+}
