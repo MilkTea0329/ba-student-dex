@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-16 23:20';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-16 23:45';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -2151,6 +2151,34 @@
     } catch (e) { /* ignore */ }
   }
 
+  let nativeChipsQueued = false;
+
+  function scheduleNativeChips() {
+    if (!window.__baNativeUI || nativeChipsQueued) return;
+    nativeChipsQueued = true;
+    requestAnimationFrame(function () {
+      nativeChipsQueued = false;
+      notifyNativeChips();
+    });
+  }
+
+  function notifyNativeChips() {
+    if (!window.__baNativeUI) return;
+    let active = '';
+    const fc = activeFilterCount();
+    if (fc === 0 && !state.query) active = 'all';
+    else if (state.filters.rarity.length === 1) active = String(state.filters.rarity[0]);
+    const rect = topbar.getBoundingClientRect();
+    try {
+      window.webkit.messageHandlers.ba.postMessage({
+        op: 'ui', action: 'chips',
+        show: state.tab === 'students' && !state.detail,
+        topbarHeight: Math.max(0, Math.round(rect.height)),
+        active: active, filterCount: fc, sortLabel: sortLabel()
+      });
+    } catch (e) { /* ignore */ }
+  }
+
   function chrome() {
     if (state.detail) { topbar.style.display = 'none'; tabbar.style.display = 'none'; }
     else { topbar.style.display = ''; tabbar.style.display = ''; }
@@ -2205,6 +2233,7 @@
       view.innerHTML = html;
       window.scrollTo(0, 0);
     }
+    scheduleNativeChips();
   }
 
   function rerenderBody() {
@@ -2524,6 +2553,7 @@
     const cnt = topbar.querySelector('.count');
     if (cnt) cnt.textContent = filtered().length + ' / ' + INDEX.length;
     view.innerHTML = listView();
+    scheduleNativeChips();
   }
 
   function scheduleSearch(delay) {
@@ -2982,7 +3012,7 @@
 
   function startApp() {
     bindSyncEvents();
-    if (window.__baNativeUI) document.body.classList.add('native-tabbar');
+    if (window.__baNativeUI) document.body.classList.add('native-tabbar', 'native-chips');
     window.__baNativeTab = function (tab) {
       if (['overview', 'rank', 'notice', 'students', 'schools', 'favorites', 'more'].indexOf(tab) < 0) return;
       if (state.detail) state.detail = null;
@@ -2994,6 +3024,18 @@
     window.__baNativeUpdateOpen = function () {
       const url = window.__baNativeUpdateURL || '';
       if (url) openExternal(url);
+    };
+    window.__baNativeChip = function (action, key) {
+      let selector = '';
+      if (action === 'quick' && ['all', '3', '2', '1'].indexOf(key) >= 0) {
+        selector = '.chiprow [data-act="quick"][data-k="' + key + '"]';
+      } else if (action === 'filter') {
+        selector = '.chiprow [data-act="filter-open"]';
+      } else if (action === 'sort') {
+        selector = '.chiprow [data-act="sort-cycle"]';
+      }
+      const btn = selector ? document.querySelector(selector) : null;
+      if (btn) btn.click();
     };
     render();
     const boot = document.getElementById('boot');

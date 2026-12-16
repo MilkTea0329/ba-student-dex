@@ -32,6 +32,13 @@ final class NativeNavModel: ObservableObject {
     @Published var updateCurrent: String = ""
     @Published var updateNotes: String = ""
 
+    // 原生筛选/排序筛选条
+    @Published var topBarHeight: CGFloat = 0
+    @Published var chipsShow: Bool = false
+    @Published var chipsActive: String = ""
+    @Published var chipsFilterCount: Int = 0
+    @Published var chipsSortLabel: String = ""
+
     // 原生提示
     @Published var toastMessage: String? = nil
     private var toastToken: Int = 0
@@ -92,6 +99,12 @@ final class NativeNavModel: ObservableObject {
             if let msg = body["message"] as? String, !msg.isEmpty {
                 showToast(msg)
             }
+        } else if action == "chips" {
+            if let v = body["show"] as? Bool { chipsShow = v }
+            if let v = body["active"] as? String { chipsActive = v }
+            if let n = body["filterCount"] as? NSNumber { chipsFilterCount = n.intValue }
+            if let v = body["sortLabel"] as? String { chipsSortLabel = v }
+            if let n = body["topbarHeight"] as? NSNumber { topBarHeight = CGFloat(truncating: n) }
         }
     }
 
@@ -142,6 +155,17 @@ final class NativeNavModel: ObservableObject {
             guard let self = self, self.toastToken == token else { return }
             self.toastMessage = nil
         }
+    }
+
+    func nativeChip(_ action: String, _ key: String = "") {
+        let js: String
+        switch action {
+        case "quick", "filter", "sort":
+            js = "window.__baNativeChip && window.__baNativeChip('\(action)', '\(key)');"
+        default:
+            return
+        }
+        webView?.evaluateJavaScript(js, completionHandler: nil)
     }
 }
 
@@ -235,7 +259,7 @@ final class PassThroughView: UIView {
 final class TabBarHostController: UIViewController, UITabBarDelegate {
     let tabBar = UITabBar()
     var model: NativeNavModel?
-    private var lastModel: NativeNavModel?
+    private var chipsHost: UIHostingController<NativeChipsBar>?
 
     static let tabs: [NavItemDef] = [
         NavItemDef(id: "overview", title: "总览", symbol: "calendar"),
@@ -270,6 +294,17 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
         }
         tabBar.selectedItem = tabBar.items?[3]
         view.addSubview(tabBar)
+        setupChips()
+    }
+
+    private func setupChips() {
+        guard let model = model else { return }
+        let host = UIHostingController(rootView: NativeChipsBar(model: model))
+        host.view.backgroundColor = .clear
+        addChild(host)
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        chipsHost = host
     }
 
     override func viewDidLayoutSubviews() {
@@ -279,6 +314,14 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
         let h = max(natural, 49)
         let bottom = view.safeAreaInsets.bottom
         tabBar.frame = CGRect(x: 0, y: view.bounds.height - h - bottom, width: width, height: h + bottom)
+        layoutChips()
+    }
+
+    private func layoutChips() {
+        guard let host = chipsHost, let model = model else { return }
+        let show = model.chipsShow && model.topBarHeight > 0
+        host.view.isHidden = !show
+        host.view.frame = CGRect(x: 0, y: model.topBarHeight + 6, width: view.bounds.width, height: 50)
     }
 
     func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
@@ -294,6 +337,11 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
             tabBar.selectedItem = item
         }
     }
+
+    func refreshFromModel() {
+        syncSelection()
+        layoutChips()
+    }
 }
 
 struct NativeTabBarHost: UIViewControllerRepresentable {
@@ -308,6 +356,7 @@ struct NativeTabBarHost: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: TabBarHostController, context: Context) {
         vc.model = model
         vc.syncSelection()
+        vc.refreshFromModel()
     }
 }
 
@@ -632,5 +681,122 @@ struct NativeToast: View {
             .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
             .padding(.horizontal, 24)
             .allowsHitTesting(false)
+    }
+}
+
+/// 原生筛选/排序筛选条：官方 UIGlassEffect 胶囊背景 + 原生横向滚动
+struct NativeChipsBar: View {
+    @ObservedObject var model: NativeNavModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var chipFill: Color {
+        Color.white.opacity(colorScheme == .dark ? 0.10 : 0.55)
+    }
+
+    private var chipStroke: Color {
+        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.70)
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("全部", active: model.chipsActive == "all") {
+                    model.nativeChip("quick", "all")
+                }
+                chip("3★", active: model.chipsActive == "3") {
+                    model.nativeChip("quick", "3")
+                }
+                chip("2★", active: model.chipsActive == "2") {
+                    model.nativeChip("quick", "2")
+                }
+                chip("1★", active: model.chipsActive == "1") {
+                    model.nativeChip("quick", "1")
+                }
+                filterChip
+                sortChip
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+        }
+        .background(
+            GlassBackground(interactive: false)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(chipStroke, lineWidth: 0.8)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 14, y: 5)
+        .padding(.horizontal, 12)
+    }
+
+    private func chip(_ label: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .foregroundStyle(active ? Color.white : Color.primary)
+                .background(
+                    Capsule().fill(active ? Color.accentColor : chipFill)
+                )
+                .overlay(
+                    Capsule().strokeBorder(chipStroke, lineWidth: 0.8)
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var filterChip: some View {
+        Button {
+            model.nativeChip("filter")
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("筛选")
+                    .font(.system(size: 13, weight: .semibold))
+                if model.chipsFilterCount > 0 {
+                    Text("\(model.chipsFilterCount)")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 5)
+                        .frame(height: 16)
+                        .background(Capsule().fill(Color.red.opacity(0.85)))
+                }
+            }
+            .foregroundStyle(model.chipsFilterCount > 0 ? Color.white : Color.primary)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(
+                Capsule().fill(model.chipsFilterCount > 0 ? Color.accentColor : chipFill)
+            )
+            .overlay(
+                Capsule().strokeBorder(chipStroke, lineWidth: 0.8)
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var sortChip: some View {
+        Button {
+            model.nativeChip("sort")
+        } label: {
+            HStack(spacing: 4) {
+                Text(model.chipsSortLabel.isEmpty ? "日期" : model.chipsSortLabel)
+                    .font(.system(size: 13, weight: .semibold))
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(Capsule().fill(chipFill))
+            .overlay(Capsule().strokeBorder(chipStroke, lineWidth: 0.8))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

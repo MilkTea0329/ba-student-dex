@@ -1392,3 +1392,6 @@ body { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 34px); }
 
 /* 原生液态玻璃底栏生效时（iOS 26+），隐藏网页自己的底栏，避免两层重叠 */
 body.native-tabbar .tabbar { display: none !important; }
+
+/* 原生液态玻璃筛选条生效时，网页 chiprow 只保留占位高度 */
+body.native-chips .chiprow { visibility: hidden; }
