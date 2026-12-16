@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-15 00:05';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-16 17:40';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -1545,13 +1545,34 @@
       '<table class="matable"><thead><tr><th style="width:46px">等级</th><th>所需材料</th></tr></thead><tbody>';
     list.forEach(function (m) {
       html += '<tr><td class="lv">LV' + m.lv + '</td><td><div class="mat-inline">' +
-        (m.items || []).map(function (it) {
+        cleanMatItems(m.items).map(function (it) {
           return '<span class="it">' + (it.icon ? '<img src="' + it.icon + '" alt="">' : '') +
             '<span>' + esc(fmtNum(it.count)) + '</span></span>';
         }).join('') + '</div></td></tr>';
     });
     html += '</tbody></table></div></div>';
     return html;
+  }
+
+  // 清理材料列表：同图标只保留第一次出现；末尾「没有数量」的多余图标丢弃
+  // （WIKI 模板溢出的第 6/7 列会带进来重复/空数量的图标，旧版本同步数据也在这里兜底）
+  function cleanMatItems(items) {
+    const out = [];
+    const seen = {};
+    let sawCount = false;
+    (items || []).forEach(function (it) {
+      if (!it) return;
+      if (!it.count) {
+        if (sawCount) return;
+        out.push(it);
+        return;
+      }
+      if (it.icon && seen[it.icon]) return;
+      if (it.icon) seen[it.icon] = 1;
+      sawCount = true;
+      out.push(it);
+    });
+    return out;
   }
 
   function statsTab(s) {

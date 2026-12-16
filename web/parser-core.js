@@ -370,6 +370,8 @@
         var items = [];
         for (var k = 0; k < imgs.length; k++) {
           var im = imgs[k];
+          // 列 6、7 是 WIKI 模板溢出的重复图标（不在「所需个数」表头范围内），忽略
+          if (im.c > 5) continue;
           var n = '';
           for (var m = 0; m < nums.length; m++) { if (nums[m].c === im.c) { n = clean(nums[m].v); break; } }
           items.push({ icon: url(im.v), count: n });

@@ -1227,7 +1227,7 @@ body { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 34px); }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.detail .segwrap { position: sticky; top: 0; z-index: 15; }
+.detail .segwrap { position: sticky; top: calc(var(--safe-t) + 8px); z-index: 15; }
 .seg {
   display: inline-flex;
   max-width: 100%;
