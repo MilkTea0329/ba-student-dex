@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-16 19:05';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-16 19:35';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -1229,6 +1229,7 @@
   function rerenderOverview() {
     renderTop();
     view.innerHTML = overviewView();
+    scheduleNativeChrome();
   }
 
   // 远程图片（CDN 校验 Referer）统一走原生桥取回后显示
@@ -2151,6 +2152,41 @@
     } catch (e) { /* ignore */ }
   }
 
+  let nativeChromeQueued = false;
+
+  function scheduleNativeChrome() {
+    if (!window.__baNativeUI || nativeChromeQueued) return;
+    nativeChromeQueued = true;
+    requestAnimationFrame(function () {
+      nativeChromeQueued = false;
+      notifyNativeChrome();
+    });
+  }
+
+  function notifyNativeChrome() {
+    if (!window.__baNativeUI) return;
+    let subtitle = '';
+    let title = '';
+    const h1 = topbar.querySelector('.topbar-title h1');
+    if (h1) {
+      const sm = h1.querySelector('small');
+      subtitle = sm ? (sm.textContent || '') : '';
+      title = (h1.textContent || '').slice(subtitle.length).trim();
+    }
+    const countEl = topbar.querySelector('.count');
+    const count = countEl ? (countEl.textContent || '') : '';
+    const searchEl = topbar.querySelector('.search');
+    const rect = topbar.getBoundingClientRect();
+    try {
+      window.webkit.messageHandlers.ba.postMessage({
+        op: 'ui', action: 'chrome', tab: state.tab, visible: !state.detail,
+        subtitle: subtitle, title: title, count: count,
+        search: !!searchEl, query: state.query,
+        topbarHeight: Math.max(0, Math.round(rect.height))
+      });
+    } catch (e) { /* ignore */ }
+  }
+
   function chrome() {
     if (state.detail) { topbar.style.display = 'none'; tabbar.style.display = 'none'; }
     else { topbar.style.display = ''; tabbar.style.display = ''; }
@@ -2205,6 +2241,7 @@
       view.innerHTML = html;
       window.scrollTo(0, 0);
     }
+    scheduleNativeChrome();
   }
 
   function rerenderBody() {
@@ -2520,6 +2557,7 @@
     const cnt = topbar.querySelector('.count');
     if (cnt) cnt.textContent = filtered().length + ' / ' + INDEX.length;
     view.innerHTML = listView();
+    scheduleNativeChrome();
   }
 
   function scheduleSearch(delay) {
@@ -2876,12 +2914,16 @@
 
   function startApp() {
     bindSyncEvents();
-    if (window.__baNativeUI) document.body.classList.add('native-tabbar');
+    if (window.__baNativeUI) document.body.classList.add('native-tabbar', 'native-topbar');
     window.__baNativeTab = function (tab) {
       if (['overview', 'rank', 'notice', 'students', 'schools', 'favorites', 'more'].indexOf(tab) < 0) return;
       if (state.detail) state.detail = null;
       state.tab = tab;
       render();
+    };
+    window.__baNativeSearch = function (q) {
+      state.query = q == null ? '' : String(q);
+      scheduleSearch(140);
     };
     render();
     const boot = document.getElementById('boot');
