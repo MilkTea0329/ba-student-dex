@@ -38,6 +38,7 @@ final class NativeNavModel: ObservableObject {
     @Published var chipsActive: String = ""
     @Published var chipsFilterCount: Int = 0
     @Published var chipsSortLabel: String = ""
+    @Published var chipsSafeTop: CGFloat = 0
 
     // 原生提示
     @Published var toastMessage: String? = nil
@@ -105,6 +106,7 @@ final class NativeNavModel: ObservableObject {
             if let n = body["filterCount"] as? NSNumber { chipsFilterCount = n.intValue }
             if let v = body["sortLabel"] as? String { chipsSortLabel = v }
             if let n = body["topbarHeight"] as? NSNumber { topBarHeight = CGFloat(truncating: n) }
+            if let n = body["safeTop"] as? NSNumber { chipsSafeTop = CGFloat(truncating: n) }
         }
     }
 
@@ -260,6 +262,7 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
     let tabBar = UITabBar()
     var model: NativeNavModel?
     private var chipsHost: UIHostingController<NativeChipsBar>?
+    private var scrollObservation: NSKeyValueObservation?
 
     static let tabs: [NavItemDef] = [
         NavItemDef(id: "overview", title: "总览", symbol: "calendar"),
@@ -314,14 +317,27 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
         let h = max(natural, 49)
         let bottom = view.safeAreaInsets.bottom
         tabBar.frame = CGRect(x: 0, y: view.bounds.height - h - bottom, width: width, height: h + bottom)
+        ensureScrollObserver()
         layoutChips()
+    }
+
+    private func ensureScrollObserver() {
+        guard scrollObservation == nil, let scrollView = model?.webView?.scrollView else { return }
+        scrollObservation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+            self?.layoutChips()
+        }
     }
 
     private func layoutChips() {
         guard let host = chipsHost, let model = model else { return }
         let show = model.chipsShow && model.topBarHeight > 0
         host.view.isHidden = !show
-        host.view.frame = CGRect(x: 0, y: model.topBarHeight + 6, width: view.bounds.width, height: 50)
+        let safeTop = model.chipsSafeTop > 0 ? model.chipsSafeTop : view.safeAreaInsets.top
+        let scrollY = model.webView?.scrollView.contentOffset.y ?? 0
+        let baseY = model.topBarHeight + 6
+        let minY = safeTop + 6
+        let y = max(minY, baseY - scrollY)
+        host.view.frame = CGRect(x: 0, y: y, width: view.bounds.width, height: 50)
     }
 
     func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
@@ -340,6 +356,7 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
 
     func refreshFromModel() {
         syncSelection()
+        ensureScrollObserver()
         layoutChips()
     }
 }

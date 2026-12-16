@@ -1,0 +1,12 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__baNativeUI=true;",
+  "shots": [
+    { "name": "ST1", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}document.documentElement.style.setProperty('--safe-t','59px');window.__baNativeTab('students');window.scrollTo(0,500);return new Promise(function(r){setTimeout(function(){var tb=document.getElementById('topbar'), cr=document.querySelector('.chiprow');r({scrollY:window.scrollY,topbarTop:tb.getBoundingClientRect().top,topbarH:tb.getBoundingClientRect().height,chipTop:cr?cr.getBoundingClientRect().top:null,chipH:cr?cr.getBoundingClientRect().height:null,topbarPos:getComputedStyle(tb).position})},300)})})()" }
+  ]
+}
