@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-17 00:25';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-17 00:40';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -2202,7 +2202,29 @@
     const rect = topbar.getBoundingClientRect();
     const row = document.querySelector('#view .chiprow');
     const scrollY = window.scrollY || window.pageYOffset || 0;
-    const chipTop = row ? Math.max(0, Math.round(row.getBoundingClientRect().top + scrollY)) : 0;
+    let chipTop = row ? Math.max(0, Math.round(row.getBoundingClientRect().top + scrollY)) : 0;
+    if (row) {
+      const prev = row.previousElementSibling;
+      if (prev) {
+        const pr = prev.getBoundingClientRect();
+        if (pr.height > 0) chipTop = Math.max(0, Math.round(pr.bottom + scrollY));
+      }
+    }
+    let chipBottom = 0;
+    if (row) {
+      const rowBottom = Math.round(row.getBoundingClientRect().bottom + scrollY);
+      let next = row.nextElementSibling;
+      while (next && next.getBoundingClientRect().height <= 0) next = next.nextElementSibling;
+      let boundary = rowBottom;
+      if (next) {
+        let target = next;
+        const first = next.firstElementChild;
+        if (first && first.getBoundingClientRect().height > 0) target = first;
+        const top = Math.round(target.getBoundingClientRect().top + scrollY);
+        if (top > boundary) boundary = top;
+      }
+      chipBottom = boundary;
+    }
     let safeTop = 0;
     try { safeTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0; } catch (e) {}
     try {
@@ -2211,6 +2233,7 @@
         show: show,
         topbarHeight: Math.max(0, Math.round(rect.height)),
         chipTop: chipTop,
+        chipBottom: chipBottom,
         safeTop: safeTop,
         items: items
       });

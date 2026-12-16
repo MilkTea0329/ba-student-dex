@@ -38,6 +38,7 @@ final class NativeNavModel: ObservableObject {
     @Published var chipsItems: [NativeChipItem] = []
     @Published var chipsSafeTop: CGFloat = 0
     @Published var chipsBaseTop: CGFloat = 0
+    @Published var chipsBottom: CGFloat = 0
 
     // 原生提示
     @Published var toastMessage: String? = nil
@@ -161,6 +162,7 @@ final class NativeNavModel: ObservableObject {
             if let n = body["topbarHeight"] as? NSNumber { topBarHeight = CGFloat(truncating: n) }
             if let n = body["safeTop"] as? NSNumber { chipsSafeTop = CGFloat(truncating: n) }
             if let n = body["chipTop"] as? NSNumber { chipsBaseTop = CGFloat(truncating: n) }
+            if let n = body["chipBottom"] as? NSNumber { chipsBottom = CGFloat(truncating: n) }
         }
     }
 
@@ -395,14 +397,15 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
 
     private func layoutChips() {
         guard let host = chipsHost, let model = model else { return }
-        let show = model.chipsShow && model.chipsBaseTop > 0
+        let show = model.chipsShow && model.chipsBaseTop > 0 && model.chipsBottom > model.chipsBaseTop
         host.view.isHidden = !show
         let safeTop = model.chipsSafeTop > 0 ? model.chipsSafeTop : view.safeAreaInsets.top
         let scrollY = model.webView?.scrollView.contentOffset.y ?? 0
-        let baseY = model.chipsBaseTop + 2
+        let barHeight: CGFloat = 44
+        let baseY = (model.chipsBaseTop + model.chipsBottom - barHeight) / 2
         let minY = safeTop + 6
         let y = max(minY, baseY - scrollY)
-        host.view.frame = CGRect(x: 0, y: y, width: view.bounds.width, height: 44)
+        host.view.frame = CGRect(x: 0, y: y, width: view.bounds.width, height: barHeight)
     }
 
     func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
