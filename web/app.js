@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-16 19:05';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-16 22:55';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -2367,7 +2367,11 @@
       render();
       return;
     }
-    if (act === 'filter-open') { openSheet(); return; }
+    if (act === 'filter-open') {
+      if (openNativeSheet()) return;
+      openSheet();
+      return;
+    }
     if (act === 'filter-close') { closeSheet(true); return; }
     if (act === 'filter-reset') { state.draft = emptyFilters(); renderSheet(); return; }
     if (act === 'facet') {
@@ -2590,6 +2594,89 @@
     lockPageScroll();
     requestAnimationFrame(function () { sheetRoot.classList.add('open'); });
     renderSheet();
+  }
+
+  // ---------------------------------------------------------- 原生筛选面板
+  function nativeSelectionToFilters(sel) {
+    const out = emptyFilters();
+    if (!sel || typeof sel !== 'object') return out;
+    Object.keys(out).forEach(function (k) {
+      const list = sel[k];
+      if (!Array.isArray(list) || !FACETS[k]) return;
+      list.forEach(function (raw) {
+        const hit = FACETS[k].values.find(function (v) { return String(v) === String(raw); });
+        if (hit !== undefined && out[k].indexOf(hit) < 0) out[k].push(hit);
+      });
+    });
+    return out;
+  }
+
+  function parseNativeFilterJson(json) {
+    try {
+      const obj = typeof json === 'string' ? JSON.parse(json) : json;
+      return nativeSelectionToFilters(obj);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function sendNativeSheet(open) {
+    if (!window.__baNativeUI) return false;
+    const d = state.draft || emptyFilters();
+    const facets = Object.keys(FACETS).map(function (k) {
+      const f = FACETS[k];
+      return {
+        key: k,
+        label: f.label,
+        options: f.values.map(function (v) {
+          return { value: String(v), label: f.fmt ? String(f.fmt(v)) : String(v) };
+        })
+      };
+    });
+    const selected = {};
+    Object.keys(d).forEach(function (k) { selected[k] = (d[k] || []).map(String); });
+    let safeBottom = 0;
+    try { safeBottom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-b')) || 0; } catch (e) {}
+    try {
+      window.webkit.messageHandlers.ba.postMessage({
+        op: 'ui', action: 'sheet', open: open !== false, facets: facets, selected: selected,
+        count: countWith(d), safeBottom: safeBottom
+      });
+    } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  function openNativeSheet() {
+    if (!window.__baNativeUI) return false;
+    state.draft = JSON.parse(JSON.stringify(state.filters));
+    return sendNativeSheet(true);
+  }
+
+  function nativeFilterDraft(json) {
+    const d = parseNativeFilterJson(json);
+    if (!d) return;
+    state.draft = d;
+    try {
+      window.webkit.messageHandlers.ba.postMessage({
+        op: 'ui', action: 'sheetCount', count: countWith(d)
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  function nativeFilterApply(json) {
+    const d = parseNativeFilterJson(json);
+    if (!d) return;
+    const before = JSON.stringify(state.filters);
+    const keepY = window.scrollY || window.pageYOffset || 0;
+    state.filters = d;
+    state.draft = null;
+    const changed = JSON.stringify(state.filters) !== before;
+    render();
+    if (changed) window.scrollTo(0, 0);
+    else window.scrollTo(0, keepY);
+    try {
+      window.webkit.messageHandlers.ba.postMessage({ op: 'ui', action: 'sheetClosed' });
+    } catch (e) { /* ignore */ }
   }
 
   function closeSheet(apply) {
@@ -2883,6 +2970,8 @@
       state.tab = tab;
       render();
     };
+    window.__baNativeFilterDraft = nativeFilterDraft;
+    window.__baNativeFilterApply = nativeFilterApply;
     render();
     const boot = document.getElementById('boot');
     if (boot) boot.remove();

@@ -18,6 +18,14 @@ final class NativeNavModel: ObservableObject {
     @Published var tab: String = "students"
     @Published var tabBarVisible: Bool = true
     @Published var nativeEnabled: Bool = false
+
+    // 原生筛选面板
+    @Published var filterPresented: Bool = false
+    @Published var filterFacets: [FilterFacet] = []
+    @Published var filterSelected: [String: Set<String>] = [:]
+    @Published var filterCount: Int = 0
+    @Published var safeBottom: CGFloat = 0
+
     weak var webView: WKWebView?
 
     /// 原生底栏点击 → 通知网页切换 tab
@@ -32,6 +40,70 @@ final class NativeNavModel: ObservableObject {
     func handleUI(_ body: [String: Any]) {
         if let t = body["tab"] as? String { tab = t }
         if let v = body["visible"] as? Bool { tabBarVisible = v }
+
+        let action = body["action"] as? String
+        if action == "sheet" {
+            if let open = body["open"] as? Bool { filterPresented = open }
+            if let raw = body["facets"] as? [[String: Any]] {
+                filterFacets = raw.compactMap { item -> FilterFacet? in
+                    guard let key = item["key"] as? String else { return nil }
+                    let label = item["label"] as? String ?? key
+                    let rawOpts = item["options"] as? [[String: Any]] ?? []
+                    let options = rawOpts.compactMap { o -> FilterOption? in
+                        guard let value = o["value"] as? String else { return nil }
+                        return FilterOption(id: value, label: o["label"] as? String ?? value)
+                    }
+                    return FilterFacet(id: key, label: label, options: options)
+                }
+            }
+            if let raw = body["selected"] as? [String: Any] {
+                var parsed: [String: Set<String>] = [:]
+                for (key, value) in raw {
+                    if let arr = value as? [String] {
+                        parsed[key] = Set(arr)
+                    } else if let arr = value as? [Any] {
+                        parsed[key] = Set(arr.compactMap { $0 as? String })
+                    }
+                }
+                filterSelected = parsed
+            }
+            if let n = body["count"] as? NSNumber { filterCount = n.intValue }
+            if let n = body["safeBottom"] as? NSNumber { safeBottom = CGFloat(truncating: n) }
+        } else if action == "sheetCount" {
+            if let n = body["count"] as? NSNumber { filterCount = n.intValue }
+        } else if action == "sheetClosed" {
+            filterPresented = false
+        }
+    }
+
+    private func filterPayloadJSON() -> String {
+        var payload: [String: [String]] = [:]
+        for facet in filterFacets {
+            payload[facet.id] = Array(filterSelected[facet.id] ?? []).sorted()
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let json = String(data: data, encoding: .utf8) else { return "{}" }
+        return json
+    }
+
+    func toggleFilter(_ facet: String, _ value: String) {
+        var set = filterSelected[facet] ?? []
+        if set.contains(value) { set.remove(value) } else { set.insert(value) }
+        filterSelected[facet] = set
+        let json = filterPayloadJSON()
+        webView?.evaluateJavaScript("window.__baNativeFilterDraft && window.__baNativeFilterDraft(\(json));", completionHandler: nil)
+    }
+
+    func resetFilter() {
+        filterSelected = [:]
+        let json = filterPayloadJSON()
+        webView?.evaluateJavaScript("window.__baNativeFilterDraft && window.__baNativeFilterDraft(\(json));", completionHandler: nil)
+    }
+
+    func applyFilter() {
+        let json = filterPayloadJSON()
+        filterPresented = false
+        webView?.evaluateJavaScript("window.__baNativeFilterApply && window.__baNativeFilterApply(\(json));", completionHandler: nil)
     }
 }
 
@@ -42,18 +114,29 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             WebShell(model: nav)
                 .ignoresSafeArea()
-            if nav.nativeEnabled && nav.tabBarVisible {
+            if nav.nativeEnabled && nav.tabBarVisible && !nav.filterPresented {
                 NativeTabBarHost(model: nav)
                     .ignoresSafeArea()
                     .transition(.opacity)
             }
+            if nav.filterPresented {
+                if #available(iOS 26.0, *) {
+                    NativeFilterSheet(model: nav)
+                        .ignoresSafeArea()
+                        .zIndex(10)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
         }
         .animation(.easeOut(duration: 0.2), value: nav.tabBarVisible)
+        .animation(.easeOut(duration: 0.22), value: nav.filterPresented)
     }
 }
 
 /// iOS 26 的官方液态玻璃材质（用于判断是否启用原生控件）。
 struct GlassBackground: UIViewRepresentable {
+    var interactive: Bool = false
+
     static var supportsNativeGlass: Bool {
 #if compiler(>=6.2)
         if #available(iOS 26.0, *) { return true }
@@ -67,7 +150,7 @@ struct GlassBackground: UIViewRepresentable {
 #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             let effect = UIGlassEffect()
-            effect.isInteractive = true
+            effect.isInteractive = interactive
             view.effect = effect
             return view
         }
@@ -169,5 +252,212 @@ struct NativeTabBarHost: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: TabBarHostController, context: Context) {
         vc.model = model
         vc.syncSelection()
+    }
+}
+
+struct FilterOption: Identifiable, Hashable {
+    let id: String
+    let label: String
+}
+
+struct FilterFacet: Identifiable, Hashable {
+    let id: String
+    let label: String
+    let options: [FilterOption]
+}
+
+/// 顶部圆角的形状（筛选面板用）
+struct TopRoundedShape: Shape {
+    var radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let path = UIBezierPath(
+            roundedRect: rect,
+            byRoundingCorners: [.topLeft, .topRight],
+            cornerRadii: CGSize(width: radius, height: radius)
+        )
+        return Path(path.cgPath)
+    }
+}
+
+/// 流式换行布局（筛选选项胶囊）
+@available(iOS 16.0, *)
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var maxX: CGFloat = 0
+        for sub in subviews {
+            let size = sub.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            maxX = max(maxX, x - spacing)
+        }
+        return CGSize(width: maxWidth.isFinite ? maxWidth : maxX, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+        for sub in subviews {
+            let size = sub.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            sub.place(
+                at: CGPoint(x: x, y: y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(size)
+            )
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+@available(iOS 26.0, *)
+struct FilterChip: View {
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .foregroundStyle(selected ? Color.white : Color.primary)
+                .background(
+                    Capsule().fill(
+                        selected
+                            ? Color.accentColor
+                            : Color.white.opacity(colorScheme == .dark ? 0.10 : 0.55)
+                    )
+                )
+                .overlay(
+                    Capsule().strokeBorder(
+                        Color.white.opacity(colorScheme == .dark ? 0.12 : 0.65),
+                        lineWidth: 0.8
+                    )
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 原生筛选面板：官方 UIGlassEffect 材质 + SwiftUI 原生控件
+@available(iOS 26.0, *)
+struct NativeFilterSheet: View {
+    @ObservedObject var model: NativeNavModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                Color.black
+                    .opacity(colorScheme == .dark ? 0.48 : 0.30)
+                    .ignoresSafeArea()
+                    .onTapGesture { model.applyFilter() }
+
+                VStack(spacing: 0) {
+                    HStack(alignment: .center) {
+                        Text("筛选")
+                            .font(.system(size: 26, weight: .heavy))
+                        Spacer()
+                        Button("完成") { model.applyFilter() }
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 18)
+                    .padding(.bottom, 12)
+
+                    Divider().opacity(0.25)
+
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            ForEach(model.filterFacets) { facet in
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text(facet.label)
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                    FlowLayout(spacing: 8) {
+                                        ForEach(facet.options) { option in
+                                            FilterChip(
+                                                label: option.label,
+                                                selected: model.filterSelected[facet.id]?.contains(option.id) ?? false
+                                            ) {
+                                                model.toggleFilter(facet.id, option.id)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 16)
+                        .padding(.bottom, 18)
+                    }
+                    .scrollIndicators(.hidden)
+
+                    Divider().opacity(0.25)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            model.resetFilter()
+                        } label: {
+                            Text("重置")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .background(
+                                    Capsule().fill(
+                                        Color(uiColor: .secondarySystemBackground)
+                                            .opacity(colorScheme == .dark ? 0.28 : 0.62)
+                                    )
+                                )
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            model.applyFilter()
+                        } label: {
+                            Text("查看 \(model.filterCount) 名学生")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .background(Capsule().fill(Color.accentColor))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                    .padding(.bottom, model.safeBottom + 12)
+                }
+                .frame(width: geo.size.width, height: geo.size.height * 0.86, alignment: .top)
+                .background(GlassBackground(interactive: false))
+                .clipShape(TopRoundedShape(radius: 30))
+                .shadow(color: .black.opacity(0.35), radius: 24, y: 10)
+            }
+        }
+        .ignoresSafeArea()
     }
 }

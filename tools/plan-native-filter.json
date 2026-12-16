@@ -1,0 +1,20 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});window.__baNativeUI=true;",
+  "shots": [
+    { "name": "NF1-open", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}document.documentElement.style.setProperty('--safe-b','34px');window.__msgs=[];var h=window.webkit.messageHandlers.ba;window.__origPost=h.postMessage.bind(h);h.postMessage=function(msg){window.__msgs.push(JSON.parse(JSON.stringify(msg)));};var b=document.querySelector('[data-act=filter-open]');if(!b)return{noBtn:true};b.click();return {sheetHidden:document.getElementById('sheet').hidden,sheetOpen:!!document.querySelector('.sheet'),msgs:window.__msgs.length,last:window.__msgs[window.__msgs.length-1]};})()" },
+    { "name": "NF2-draft", "after": 500, "wait": 100,
+      "js": "(function(){if(!window.__baNativeFilterDraft)return{noDraft:true};window.__baNativeFilterDraft('{\"rarity\":[\"3\"]}');return new Promise(function(r){setTimeout(function(){r({msgs:window.__msgs.slice(-2)})},300)})})()" },
+    { "name": "NF3-reset", "after": 500, "wait": 100,
+      "js": "(function(){window.__baNativeFilterDraft('{}');return new Promise(function(r){setTimeout(function(){r({last:window.__msgs[window.__msgs.length-1]})},300)})})()" },
+    { "name": "NF4-apply", "after": 600, "wait": 100,
+      "js": "(function(){window.__baNativeFilterApply('{\"rarity\":[\"3\"]}');return new Promise(function(r){setTimeout(function(){r({cards:document.querySelectorAll('.card').length,count:(document.querySelector('.topbar .count')||{}).textContent,sheetHidden:document.getElementById('sheet').hidden,last:window.__msgs[window.__msgs.length-1],errs:window.__errs})},500)})})()" },
+    { "name": "NF5-apply2", "after": 700, "wait": 100,
+      "js": "(function(){var b=document.querySelector('[data-act=filter-open]');if(b)b.click();var msg=window.__msgs.filter(function(m){return m.action==='sheet'}).slice(-1)[0];window.__baNativeFilterApply('{}');return new Promise(function(r){setTimeout(function(){r({cards:document.querySelectorAll('.card').length,closeMsg:window.__msgs.slice(-1)[0],opened:msg?msg.count:null})},400)})})()" }
+  ]
+}
