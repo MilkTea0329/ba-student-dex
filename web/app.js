@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-16 23:59';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-17 00:10';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -2200,6 +2200,9 @@
       show = true;
     }
     const rect = topbar.getBoundingClientRect();
+    const row = document.querySelector('#view .chiprow');
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const chipTop = row ? Math.max(0, Math.round(row.getBoundingClientRect().top + scrollY)) : 0;
     let safeTop = 0;
     try { safeTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0; } catch (e) {}
     try {
@@ -2207,6 +2210,7 @@
         op: 'ui', action: 'chips',
         show: show,
         topbarHeight: Math.max(0, Math.round(rect.height)),
+        chipTop: chipTop,
         safeTop: safeTop,
         items: items
       });
