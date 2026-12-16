@@ -27,6 +27,8 @@ jobs:
         run: |
           XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+          xcodebuild -version | grep -q "Xcode 26" || { echo "Xcode 26 is required for Liquid Glass"; exit 1; }
 
       - name: Sanity check bundled resources
         run: |
