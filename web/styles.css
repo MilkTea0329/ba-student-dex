@@ -1161,19 +1161,19 @@ a { color: var(--accent); text-decoration: none; }
 
 /* 让玻璃后面有一点颜色，模糊才看得出来 */
 body {
+  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg);
   background-image:
     radial-gradient(ellipse 90% 42% at 6% -6%, rgba(116, 164, 255, 0.34), transparent 62%),
-    radial-gradient(ellipse 80% 40% at 102% 0%, rgba(186, 148, 255, 0.26), transparent 62%),
-    radial-gradient(ellipse 70% 36% at 50% 104%, rgba(96, 206, 214, 0.18), transparent 60%);
+    radial-gradient(ellipse 80% 40% at 102% 0%, rgba(186, 148, 255, 0.26), transparent 62%);
   background-repeat: no-repeat;
 }
 @media (prefers-color-scheme: dark) {
   body {
     background-image:
       radial-gradient(ellipse 90% 42% at 6% -6%, rgba(58, 96, 190, 0.34), transparent 62%),
-      radial-gradient(ellipse 80% 40% at 102% 0%, rgba(112, 78, 180, 0.28), transparent 62%),
-      radial-gradient(ellipse 70% 36% at 50% 104%, rgba(40, 130, 150, 0.16), transparent 60%);
+      radial-gradient(ellipse 80% 40% at 102% 0%, rgba(112, 78, 180, 0.28), transparent 62%);
   }
 }
 
@@ -1227,7 +1227,12 @@ body { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 34px); }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.detail .segwrap { position: sticky; top: calc(var(--safe-t) + 8px); z-index: 15; }
+.detail .segwrap {
+  position: sticky;
+  top: calc(var(--safe-t) + 8px);
+  z-index: 15;
+  padding: 8px 16px 0;
+}
 .seg {
   display: inline-flex;
   max-width: 100%;

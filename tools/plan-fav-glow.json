@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/glass",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});",
+  "shots": [
+    { "name": "F1-dark-fav", "media": "dark", "wait": 3800, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}document.documentElement.style.setProperty('--safe-t','59px');document.documentElement.style.setProperty('--safe-b','34px');try{localStorage.removeItem('ba:favorites')}catch(e){}document.querySelector('[data-tab=favorites]').click();return 'ok'})()" },
+    { "name": "F2-dark-fav-shot", "media": "dark", "after": 600, "wait": 200, "js": "'x'" },
+    { "name": "F3-detail", "media": "dark", "after": 600, "wait": 100,
+      "js": "(function(){document.querySelector('[data-tab=students]').click();setTimeout(function(){var c=document.querySelector('.card');if(c)c.click();},400);return 'ok'})()" },
+    { "name": "F4-detail-shot", "media": "dark", "after": 1000, "wait": 100, "js": "'x'" }
+  ]
+}
