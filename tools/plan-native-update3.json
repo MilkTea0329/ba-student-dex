@@ -1,0 +1,12 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__baNativeUI=true;",
+  "shots": [
+    { "name": "NUY1", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}window.__msgs=[];var h=window.webkit.messageHandlers.ba;h.postMessage=function(msg){window.__msgs.push(JSON.parse(JSON.stringify(msg)));};return window.BAUpdate.check('V1.0.3').then(function(r){return {r:r,msgs:window.__msgs};});})()" }
+  ]
+}

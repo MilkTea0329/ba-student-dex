@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-16 22:55';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-16 23:20';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -2769,6 +2769,17 @@
 
   function showUpdateDialog(info) {
     closeUpdateDialog();
+    if (window.__baNativeUI) {
+      window.__baNativeUpdateURL = info.url || '';
+      try {
+        window.webkit.messageHandlers.ba.postMessage({
+          op: 'ui', action: 'update', open: true,
+          latest: info.latest || '', current: APP_VERSION,
+          notes: formatReleaseNotes(info.notes)
+        });
+      } catch (e) { /* ignore */ }
+      return;
+    }
     const root = document.createElement('div');
     root.className = 'modal-root';
     root.id = 'update-modal';
@@ -2813,6 +2824,14 @@
   /* ------------------------------------------------------------------- boot */
 
   function toast(msg) {
+    if (window.__baNativeUI) {
+      try {
+        window.webkit.messageHandlers.ba.postMessage({
+          op: 'ui', action: 'toast', message: String(msg)
+        });
+        return;
+      } catch (e) { /* fall through to web toast */ }
+    }
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = msg;
@@ -2972,6 +2991,10 @@
     };
     window.__baNativeFilterDraft = nativeFilterDraft;
     window.__baNativeFilterApply = nativeFilterApply;
+    window.__baNativeUpdateOpen = function () {
+      const url = window.__baNativeUpdateURL || '';
+      if (url) openExternal(url);
+    };
     render();
     const boot = document.getElementById('boot');
     if (boot) boot.remove();

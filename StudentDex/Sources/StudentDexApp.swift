@@ -26,6 +26,16 @@ final class NativeNavModel: ObservableObject {
     @Published var filterCount: Int = 0
     @Published var safeBottom: CGFloat = 0
 
+    // 原生更新弹窗
+    @Published var updatePresented: Bool = false
+    @Published var updateLatest: String = ""
+    @Published var updateCurrent: String = ""
+    @Published var updateNotes: String = ""
+
+    // 原生提示
+    @Published var toastMessage: String? = nil
+    private var toastToken: Int = 0
+
     weak var webView: WKWebView?
 
     /// 原生底栏点击 → 通知网页切换 tab
@@ -73,6 +83,15 @@ final class NativeNavModel: ObservableObject {
             if let n = body["count"] as? NSNumber { filterCount = n.intValue }
         } else if action == "sheetClosed" {
             filterPresented = false
+        } else if action == "update" {
+            if let open = body["open"] as? Bool { updatePresented = open }
+            if let v = body["latest"] as? String { updateLatest = v }
+            if let v = body["current"] as? String { updateCurrent = v }
+            if let v = body["notes"] as? String { updateNotes = v }
+        } else if action == "toast" {
+            if let msg = body["message"] as? String, !msg.isEmpty {
+                showToast(msg)
+            }
         }
     }
 
@@ -105,6 +124,25 @@ final class NativeNavModel: ObservableObject {
         filterPresented = false
         webView?.evaluateJavaScript("window.__baNativeFilterApply && window.__baNativeFilterApply(\(json));", completionHandler: nil)
     }
+
+    func closeUpdate() {
+        updatePresented = false
+    }
+
+    func openUpdate() {
+        updatePresented = false
+        webView?.evaluateJavaScript("window.__baNativeUpdateOpen && window.__baNativeUpdateOpen();", completionHandler: nil)
+    }
+
+    func showToast(_ msg: String) {
+        toastToken += 1
+        let token = toastToken
+        toastMessage = msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
+            guard let self = self, self.toastToken == token else { return }
+            self.toastMessage = nil
+        }
+    }
 }
 
 struct RootView: View {
@@ -114,10 +152,18 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             WebShell(model: nav)
                 .ignoresSafeArea()
-            if nav.nativeEnabled && nav.tabBarVisible && !nav.filterPresented {
+            if nav.nativeEnabled && nav.tabBarVisible && !nav.filterPresented && !nav.updatePresented {
                 NativeTabBarHost(model: nav)
                     .ignoresSafeArea()
                     .transition(.opacity)
+            }
+            if let msg = nav.toastMessage {
+                if #available(iOS 26.0, *) {
+                    NativeToast(message: msg)
+                        .padding(.bottom, 96)
+                        .zIndex(30)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             }
             if nav.filterPresented {
                 if #available(iOS 26.0, *) {
@@ -127,9 +173,19 @@ struct RootView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            if nav.updatePresented {
+                if #available(iOS 26.0, *) {
+                    NativeUpdateDialog(model: nav)
+                        .ignoresSafeArea()
+                        .zIndex(20)
+                        .transition(.opacity)
+                }
+            }
         }
         .animation(.easeOut(duration: 0.2), value: nav.tabBarVisible)
         .animation(.easeOut(duration: 0.22), value: nav.filterPresented)
+        .animation(.easeOut(duration: 0.2), value: nav.updatePresented)
+        .animation(.easeOut(duration: 0.2), value: nav.toastMessage)
     }
 }
 
@@ -459,5 +515,122 @@ struct NativeFilterSheet: View {
             }
         }
         .ignoresSafeArea()
+    }
+}
+
+/// 原生更新弹窗：官方 UIGlassEffect 卡片 + 原生滚动与按钮
+@available(iOS 26.0, *)
+struct NativeUpdateDialog: View {
+    @ObservedObject var model: NativeNavModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black
+                    .opacity(colorScheme == .dark ? 0.50 : 0.32)
+                    .ignoresSafeArea()
+                    .onTapGesture { model.closeUpdate() }
+
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("发现新版本 \(model.updateLatest)")
+                            .font(.system(size: 20, weight: .heavy))
+                        Text("当前 \(model.updateCurrent) → 最新 \(model.updateLatest)")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 20)
+                    .padding(.bottom, 14)
+
+                    Divider().opacity(0.25)
+
+                    ScrollView {
+                        Text(model.updateNotes.isEmpty ? "（该版本没有填写更新说明）" : model.updateNotes)
+                            .font(.system(size: 14))
+                            .lineSpacing(5)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 16)
+                    }
+                    .frame(maxHeight: min(geo.size.height * 0.42, 340))
+                    .scrollIndicators(.hidden)
+
+                    Divider().opacity(0.25)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            model.closeUpdate()
+                        } label: {
+                            Text("暂不更新")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .background(
+                                    Capsule().fill(
+                                        Color(uiColor: .secondarySystemBackground)
+                                            .opacity(colorScheme == .dark ? 0.28 : 0.62)
+                                    )
+                                )
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            model.openUpdate()
+                        } label: {
+                            Text("立即更新")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .background(Capsule().fill(Color.accentColor))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(16)
+                }
+                .frame(width: max(0, min(geo.size.width - 48, 360)))
+                .background(GlassBackground(interactive: false))
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .strokeBorder(
+                            Color.white.opacity(colorScheme == .dark ? 0.16 : 0.65),
+                            lineWidth: 0.8
+                        )
+                )
+                .shadow(color: .black.opacity(0.35), radius: 28, y: 12)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// 原生提示气泡：官方 UIGlassEffect + 深色半透明底
+@available(iOS 26.0, *)
+struct NativeToast: View {
+    let message: String
+
+    var body: some View {
+        Text(message)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(
+                ZStack {
+                    GlassBackground(interactive: false)
+                    Color.black.opacity(0.38)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            )
+            .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+            .padding(.horizontal, 24)
+            .allowsHitTesting(false)
     }
 }

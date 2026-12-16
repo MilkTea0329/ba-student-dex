@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});window.__baNativeUI=true;",
+  "shots": [
+    { "name": "NUX1", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}window.__baNativeTab('more');return 'tab'})()" },
+    { "name": "NUX2", "after": 700, "wait": 200,
+      "js": "(function(){window.__msgs=[];var h=window.webkit.messageHandlers.ba;h.postMessage=function(msg){window.__msgs.push(JSON.parse(JSON.stringify(msg)));};var b=document.querySelector('[data-act=check-update]');if(!b)return {noBtn:true,html:document.getElementById('view').innerHTML.slice(0,200)};b.click();return {clicked:true,hasUpdate:typeof window.BAUpdate};})()" },
+    { "name": "NUX3", "after": 2000, "wait": 200,
+      "js": "(function(){return {webModal:!!document.getElementById('update-modal'),msgs:window.__msgs,errs:window.__errs};})()" }
+  ]
+}
