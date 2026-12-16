@@ -8,7 +8,7 @@ struct StudentDexApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .background(Color(red: 0.933, green: 0.953, blue: 0.980))
+                .background(Color(red: 0.933, green: 0.953, blue: 0.980).ignoresSafeArea())
         }
     }
 }
@@ -87,9 +87,40 @@ private struct NavItem: Identifiable {
     let symbol: String
 }
 
+/// 选中项的官方 SwiftUI 液态玻璃胶囊（可随拖动移动）
+struct SelectionGlass: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            Capsule()
+                .fill(Color.clear)
+                .glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            fallback
+        }
+#else
+        fallback
+#endif
+    }
+
+    private var fallback: some View {
+        Capsule()
+            .fill(Color.white.opacity(colorScheme == .dark ? 0.10 : 0.55))
+            .overlay(
+                Capsule().strokeBorder(
+                    Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7),
+                    lineWidth: 0.5
+                )
+            )
+    }
+}
+
 struct NativeTabBar: View {
     @ObservedObject var model: NativeNavModel
     @Environment(\.colorScheme) private var colorScheme
+    @State private var dragIndex: Int? = nil
 
     private let items: [NavItem] = [
         NavItem(id: "overview", title: "总览", symbol: "calendar"),
@@ -105,44 +136,62 @@ struct NativeTabBar: View {
         colorScheme == .dark ? Color(red: 0.42, green: 0.62, blue: 1.0) : Color(red: 0.23, green: 0.48, blue: 0.98)
     }
 
+    private var selectedIndex: Int {
+        if let d = dragIndex { return d }
+        return items.firstIndex(where: { $0.id == model.tab }) ?? 0
+    }
+
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(items) { item in
-                Button {
-                    model.select(item.id)
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 19, weight: .semibold))
-                        Text(item.title)
-                            .font(.system(size: 10.5, weight: .semibold))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                    .foregroundStyle(model.tab == item.id ? accent : Color.secondary)
-                    .background {
-                        if model.tab == item.id {
-                            Capsule()
-                                .fill(Color.white.opacity(colorScheme == .dark ? 0.10 : 0.55))
-                                .overlay(
-                                    Capsule().strokeBorder(
-                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7),
-                                        lineWidth: 0.5
-                                    )
-                                )
+        GeometryReader { geo in
+            let itemW = max(1, (geo.size.width - 12) / CGFloat(items.count))
+            ZStack(alignment: .leading) {
+                GlassBackground()
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+
+                SelectionGlass()
+                    .frame(width: max(1, itemW - 4), height: 56)
+                    .offset(x: 6 + CGFloat(selectedIndex) * itemW + 2, y: 6)
+                    .animation(
+                        dragIndex == nil ? .spring(response: 0.34, dampingFraction: 0.78) : .easeOut(duration: 0.05),
+                        value: selectedIndex
+                    )
+                    .allowsHitTesting(false)
+
+                HStack(spacing: 0) {
+                    ForEach(items) { item in
+                        Button {
+                            if items[selectedIndex].id != item.id {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                                model.select(item.id)
+                            }
+                        } label: {
+                            VStack(spacing: 3) {
+                                Image(systemName: item.symbol)
+                                    .font(.system(size: 19, weight: .semibold))
+                                    .frame(width: 26, height: 22)
+                                Text(item.title)
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .frame(height: 13)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 56)
+                            .foregroundStyle(model.tab == item.id ? accent : Color.secondary)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .frame(width: itemW)
                     }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 6)
             }
+            .frame(width: geo.size.width, height: 68)
+            .contentShape(Rectangle())
+            .simultaneousGesture(dragGesture(itemWidth: itemW))
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 6)
-        .background(
-            GlassBackground()
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        )
+        .frame(height: 68)
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .strokeBorder(
@@ -151,5 +200,26 @@ struct NativeTabBar: View {
                 )
         )
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.5 : 0.16), radius: 18, y: 8)
+    }
+
+    private func dragGesture(itemWidth: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .local)
+            .onChanged { value in
+                let x = value.location.x - 6
+                let idx = Int(floor(x / itemWidth))
+                let clamped = min(max(idx, 0), items.count - 1)
+                if clamped != dragIndex {
+                    dragIndex = clamped
+                    UISelectionFeedbackGenerator().selectionChanged()
+                }
+            }
+            .onEnded { _ in
+                if let idx = dragIndex {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                        model.select(items[idx].id)
+                    }
+                }
+                dragIndex = nil
+            }
     }
 }
