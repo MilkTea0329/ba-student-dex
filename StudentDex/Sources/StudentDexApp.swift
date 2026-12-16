@@ -42,15 +42,54 @@ final class NativeNavModel: ObservableObject {
     // 原生提示
     @Published var toastMessage: String? = nil
     private var toastToken: Int = 0
+    private var transitionOverlay: UIView?
 
     weak var webView: WKWebView?
 
     /// 原生底栏点击 → 通知网页切换 tab
     func select(_ tab: String) {
         guard nativeEnabled, tab != self.tab else { return }
+        guard let webView = webView else {
+            self.tab = tab
+            return
+        }
+        // 切换动画：先盖一层动态模糊，页面切换完成后淡出，避免生硬闪切
+        transitionOverlay?.removeFromSuperview()
+        transitionOverlay = nil
+        let veil = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+        veil.frame = webView.bounds
+        veil.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        veil.isUserInteractionEnabled = false
+        veil.alpha = 0
+        webView.addSubview(veil)
+        transitionOverlay = veil
+        UIView.animate(
+            withDuration: 0.12,
+            delay: 0,
+            options: [.curveEaseOut, .allowUserInteraction]
+        ) {
+            veil.alpha = 1
+        }
         self.tab = tab
         let js = "window.__baNativeTab && window.__baNativeTab('\(tab)');"
-        webView?.evaluateJavaScript(js, completionHandler: nil)
+        webView.evaluateJavaScript(js) { [weak self] _, _ in
+            guard let self = self else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+                guard let veil = self.transitionOverlay else { return }
+                UIView.animate(
+                    withDuration: 0.28,
+                    delay: 0,
+                    options: [.curveEaseOut, .allowUserInteraction]
+                ) {
+                    veil.alpha = 0
+                } completion: { _ in
+                    veil.removeFromSuperview()
+                    if self.transitionOverlay === veil {
+                        self.transitionOverlay = nil
+                    }
+                }
+            }
+        }
     }
 
     /// 网页通知：当前 tab 与底栏可见性
@@ -360,10 +399,10 @@ final class TabBarHostController: UIViewController, UITabBarDelegate {
         host.view.isHidden = !show
         let safeTop = model.chipsSafeTop > 0 ? model.chipsSafeTop : view.safeAreaInsets.top
         let scrollY = model.webView?.scrollView.contentOffset.y ?? 0
-        let baseY = model.chipsBaseTop
+        let baseY = model.chipsBaseTop + 2
         let minY = safeTop + 6
         let y = max(minY, baseY - scrollY)
-        host.view.frame = CGRect(x: 0, y: y, width: view.bounds.width, height: 50)
+        host.view.frame = CGRect(x: 0, y: y, width: view.bounds.width, height: 44)
     }
 
     func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
