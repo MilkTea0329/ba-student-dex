@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-16 23:55';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-16 23:59';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -1229,6 +1229,7 @@
   function rerenderOverview() {
     renderTop();
     view.innerHTML = overviewView();
+    scheduleNativeChips();
   }
 
   // 远程图片（CDN 校验 Referer）统一走原生桥取回后显示
@@ -2164,20 +2165,50 @@
 
   function notifyNativeChips() {
     if (!window.__baNativeUI) return;
-    let active = '';
-    const fc = activeFilterCount();
-    if (fc === 0 && !state.query) active = 'all';
-    else if (state.filters.rarity.length === 1) active = String(state.filters.rarity[0]);
+    const items = [];
+    let show = false;
+    if (!state.detail && state.tab === 'students') {
+      const fc = activeFilterCount();
+      const quickActive = (fc === 0 && !state.query) ? 'all'
+        : (state.filters.rarity.length === 1 ? String(state.filters.rarity[0]) : '');
+      items.push(
+        { id: 'quick-all', label: '全部', action: 'quick', key: 'all', active: quickActive === 'all', badge: 0 },
+        { id: 'quick-3', label: '3★', action: 'quick', key: '3', active: quickActive === '3', badge: 0 },
+        { id: 'quick-2', label: '2★', action: 'quick', key: '2', active: quickActive === '2', badge: 0 },
+        { id: 'quick-1', label: '1★', action: 'quick', key: '1', active: quickActive === '1', badge: 0 },
+        { id: 'filter', label: '筛选', action: 'filter', key: '', active: fc > 0, badge: fc, leadingIcon: 'line.3.horizontal.decrease' },
+        { id: 'sort', label: sortLabel(), action: 'sort', key: '', active: false, badge: 0, trailingIcon: 'arrow.up.arrow.down' }
+      );
+      show = true;
+    } else if (!state.detail && state.tab === 'overview') {
+      if (state.overviewMode === 'pool') {
+        items.push({ id: 'pool-0', label: '全部', action: 'pool-tag', key: '0', active: POOL.tag === 0, badge: 0 });
+        Object.keys(POOL_TAGS).forEach(function (k) {
+          items.push({
+            id: 'pool-' + k, label: POOL_TAGS[k], action: 'pool-tag', key: k,
+            active: POOL.tag === Number(k), badge: 0
+          });
+        });
+      } else {
+        KINDS.forEach(function (k) {
+          items.push({
+            id: 'act-' + k[0], label: k[1], action: 'act-kind', key: String(k[0]),
+            active: ACT.kind === k[0], badge: 0
+          });
+        });
+      }
+      show = true;
+    }
     const rect = topbar.getBoundingClientRect();
     let safeTop = 0;
     try { safeTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0; } catch (e) {}
     try {
       window.webkit.messageHandlers.ba.postMessage({
         op: 'ui', action: 'chips',
-        show: state.tab === 'students' && !state.detail,
+        show: show,
         topbarHeight: Math.max(0, Math.round(rect.height)),
         safeTop: safeTop,
-        active: active, filterCount: fc, sortLabel: sortLabel()
+        items: items
       });
     } catch (e) { /* ignore */ }
   }
@@ -3036,6 +3067,10 @@
         selector = '.chiprow [data-act="filter-open"]';
       } else if (action === 'sort') {
         selector = '.chiprow [data-act="sort-cycle"]';
+      } else if (action === 'act-kind' && /^\d+$/.test(key)) {
+        selector = '.chiprow [data-act="act-kind"][data-k="' + key + '"]';
+      } else if (action === 'pool-tag' && /^\d+$/.test(key)) {
+        selector = '.chiprow [data-act="pool-tag"][data-k="' + key + '"]';
       }
       const btn = selector ? document.querySelector(selector) : null;
       if (btn) btn.click();

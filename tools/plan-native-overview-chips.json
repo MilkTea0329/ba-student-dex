@@ -1,0 +1,18 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});window.__baNativeUI=true;",
+  "shots": [
+    { "name": "OC1-students", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}document.documentElement.style.setProperty('--safe-t','59px');window.__msgs=[];var h=window.webkit.messageHandlers.ba;h.postMessage=function(msg){window.__msgs.push(JSON.parse(JSON.stringify(msg)));};window.__baNativeTab('students');return new Promise(function(r){setTimeout(function(){r({msg:window.__msgs.filter(function(x){return x.action==='chips'}).slice(-1)[0],chipVis:getComputedStyle(document.querySelector('.chiprow')).visibility})},400)})})()" },
+    { "name": "OC2-overview", "after": 700, "wait": 100,
+      "js": "(function(){window.__baNativeTab('overview');return new Promise(function(r){setTimeout(function(){r({msg:window.__msgs.filter(function(x){return x.action==='chips'}).slice(-1)[0],chips:document.querySelectorAll('.chiprow').length})},500)})})()" },
+    { "name": "OC3-act-kind", "after": 700, "wait": 100,
+      "js": "(function(){if(!window.__baNativeChip)return{noFn:true};window.__baNativeChip('act-kind','15');return new Promise(function(r){setTimeout(function(){r({msg:window.__msgs.filter(function(x){return x.action==='chips'}).slice(-1)[0],actTitle:(document.querySelector('.chiprow .chip.on')||{}).textContent})},500)})})()" },
+    { "name": "OC4-pool", "after": 700, "wait": 100,
+      "js": "(function(){var b=document.querySelector('[data-act=\"ov-mode\"][data-m=\"pool\"]');if(b)b.click();return new Promise(function(r){setTimeout(function(){r({msg:window.__msgs.filter(function(x){return x.action==='chips'}).slice(-1)[0]})},500)})})()" }
+  ]
+}

@@ -35,9 +35,7 @@ final class NativeNavModel: ObservableObject {
     // 原生筛选/排序筛选条
     @Published var topBarHeight: CGFloat = 0
     @Published var chipsShow: Bool = false
-    @Published var chipsActive: String = ""
-    @Published var chipsFilterCount: Int = 0
-    @Published var chipsSortLabel: String = ""
+    @Published var chipsItems: [NativeChipItem] = []
     @Published var chipsSafeTop: CGFloat = 0
 
     // 原生提示
@@ -102,9 +100,24 @@ final class NativeNavModel: ObservableObject {
             }
         } else if action == "chips" {
             if let v = body["show"] as? Bool { chipsShow = v }
-            if let v = body["active"] as? String { chipsActive = v }
-            if let n = body["filterCount"] as? NSNumber { chipsFilterCount = n.intValue }
-            if let v = body["sortLabel"] as? String { chipsSortLabel = v }
+            if let raw = body["items"] as? [[String: Any]] {
+                chipsItems = raw.compactMap { item -> NativeChipItem? in
+                    guard let action = item["action"] as? String,
+                          let label = item["label"] as? String else { return nil }
+                    let key = item["key"] as? String ?? ""
+                    let id = item["id"] as? String ?? "\(action)-\(key)"
+                    return NativeChipItem(
+                        id: id,
+                        label: label,
+                        action: action,
+                        key: key,
+                        active: item["active"] as? Bool ?? false,
+                        badge: (item["badge"] as? NSNumber)?.intValue ?? 0,
+                        leadingIcon: item["leadingIcon"] as? String,
+                        trailingIcon: item["trailingIcon"] as? String
+                    )
+                }
+            }
             if let n = body["topbarHeight"] as? NSNumber { topBarHeight = CGFloat(truncating: n) }
             if let n = body["safeTop"] as? NSNumber { chipsSafeTop = CGFloat(truncating: n) }
         }
@@ -162,7 +175,7 @@ final class NativeNavModel: ObservableObject {
     func nativeChip(_ action: String, _ key: String = "") {
         let js: String
         switch action {
-        case "quick", "filter", "sort":
+        case "quick", "filter", "sort", "act-kind", "pool-tag":
             js = "window.__baNativeChip && window.__baNativeChip('\(action)', '\(key)');"
         default:
             return
@@ -248,6 +261,17 @@ struct NavItemDef {
     let id: String
     let title: String
     let symbol: String
+}
+
+struct NativeChipItem: Identifiable, Hashable {
+    let id: String
+    let label: String
+    let action: String
+    let key: String
+    let active: Bool
+    let badge: Int
+    let leadingIcon: String?
+    let trailingIcon: String?
 }
 
 /// 透明穿透 View：底栏以外的区域不拦截触摸，让事件落到网页上
@@ -717,20 +741,43 @@ struct NativeChipsBar: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("全部", active: model.chipsActive == "all") {
-                    model.nativeChip("quick", "all")
+                ForEach(model.chipsItems) { item in
+                    Button {
+                        model.nativeChip(item.action, item.key)
+                    } label: {
+                        HStack(spacing: 4) {
+                            if let icon = item.leadingIcon, !icon.isEmpty {
+                                Image(systemName: icon)
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            Text(item.label)
+                                .font(.system(size: 13, weight: .semibold))
+                            if item.badge > 0 {
+                                Text("\(item.badge)")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 5)
+                                    .frame(height: 16)
+                                    .background(Capsule().fill(Color.red.opacity(0.85)))
+                            }
+                            if let icon = item.trailingIcon, !icon.isEmpty {
+                                Image(systemName: icon)
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                        }
+                        .foregroundStyle(item.active ? Color.white : Color.primary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 32)
+                        .background(
+                            Capsule().fill(item.active ? Color.accentColor : chipFill)
+                        )
+                        .overlay(
+                            Capsule().strokeBorder(chipStroke, lineWidth: 0.8)
+                        )
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
-                chip("3★", active: model.chipsActive == "3") {
-                    model.nativeChip("quick", "3")
-                }
-                chip("2★", active: model.chipsActive == "2") {
-                    model.nativeChip("quick", "2")
-                }
-                chip("1★", active: model.chipsActive == "1") {
-                    model.nativeChip("quick", "1")
-                }
-                filterChip
-                sortChip
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -745,75 +792,5 @@ struct NativeChipsBar: View {
         )
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 14, y: 5)
         .padding(.horizontal, 12)
-    }
-
-    private func chip(_ label: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: 13, weight: .semibold))
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .foregroundStyle(active ? Color.white : Color.primary)
-                .background(
-                    Capsule().fill(active ? Color.accentColor : chipFill)
-                )
-                .overlay(
-                    Capsule().strokeBorder(chipStroke, lineWidth: 0.8)
-                )
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var filterChip: some View {
-        Button {
-            model.nativeChip("filter")
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .font(.system(size: 12, weight: .semibold))
-                Text("筛选")
-                    .font(.system(size: 13, weight: .semibold))
-                if model.chipsFilterCount > 0 {
-                    Text("\(model.chipsFilterCount)")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .frame(height: 16)
-                        .background(Capsule().fill(Color.red.opacity(0.85)))
-                }
-            }
-            .foregroundStyle(model.chipsFilterCount > 0 ? Color.white : Color.primary)
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(
-                Capsule().fill(model.chipsFilterCount > 0 ? Color.accentColor : chipFill)
-            )
-            .overlay(
-                Capsule().strokeBorder(chipStroke, lineWidth: 0.8)
-            )
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var sortChip: some View {
-        Button {
-            model.nativeChip("sort")
-        } label: {
-            HStack(spacing: 4) {
-                Text(model.chipsSortLabel.isEmpty ? "日期" : model.chipsSortLabel)
-                    .font(.system(size: 13, weight: .semibold))
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(Capsule().fill(chipFill))
-            .overlay(Capsule().strokeBorder(chipStroke, lineWidth: 0.8))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }
