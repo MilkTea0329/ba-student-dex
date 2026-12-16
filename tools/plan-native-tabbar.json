@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});window.__baNativeUI=true;window.__msgs=[];",
+  "shots": [
+    { "name": "NT1", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}return {class:document.body.className,tabDisplay:getComputedStyle(document.querySelector('.tabbar')).display,cards:document.querySelectorAll('.card').length,errs:window.__errs}})()" },
+    { "name": "NT2-switch", "after": 600, "wait": 100,
+      "js": "(function(){if(!window.__baNativeTab)return{noFn:true};window.__baNativeTab('more');return new Promise(function(r){setTimeout(function(){return r({title:(document.querySelector('.topbar-title h1')||{}).textContent,tabOn:(document.querySelector('.tabbar button.on')||{}).dataset?document.querySelector('.tabbar button.on').dataset.tab:null})},500)})})()" },
+    { "name": "NT3-overview", "after": 600, "wait": 100,
+      "js": "(function(){window.__baNativeTab('overview');return 'ok'})()" }
+  ]
+}

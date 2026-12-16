@@ -1389,3 +1389,6 @@ body { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 34px); }
       radial-gradient(ellipse 80% 40% at 102% 0%, rgba(112, 78, 180, 0.22), transparent 62%);
   }
 }
+
+/* 原生液态玻璃底栏生效时（iOS 26+），隐藏网页自己的底栏，避免两层重叠 */
+body.native-tabbar .tabbar { display: none !important; }

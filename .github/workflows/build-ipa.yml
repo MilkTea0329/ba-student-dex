@@ -23,6 +23,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Select Xcode 26 (Liquid Glass SDK)
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+
       - name: Sanity check bundled resources
         run: |
           test -f StudentDex/Resources/Web/index.html

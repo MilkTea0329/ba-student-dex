@@ -29,6 +29,8 @@ final class ShellWebView: WKWebView {
 ///   window.__baRPC(id, status, base64Body)
 final class BridgeHandler: NSObject, WKScriptMessageHandler {
     weak var webView: WKWebView?
+    /// 原生界面 → 网页 的 UI 事件（当前 tab、底栏显示状态）
+    var onUI: (([String: Any]) -> Void)?
 
     private static let allowedHosts: Set<String> = [
         "www.gamekee.com",
@@ -50,10 +52,14 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
         guard message.name == "ba",
-              let body = message.body as? [String: Any],
-              let id = body["id"] as? String else { return }
+              let body = message.body as? [String: Any] else { return }
 
         let op = (body["op"] as? String) ?? "fetch"
+        if op == "ui" {
+            onUI?(body)
+            return
+        }
+        guard let id = body["id"] as? String else { return }
         if op == "store" {
             handleStore(id: id, body: body)
             return
@@ -196,6 +202,8 @@ final class BridgeHandler: NSObject, WKScriptMessageHandler {
 }
 
 struct WebShell: UIViewRepresentable {
+    @ObservedObject var model: NativeNavModel
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> ShellWebView {
@@ -212,8 +220,25 @@ struct WebShell: UIViewRepresentable {
         context.coordinator.bridge = bridge
         configuration.userContentController.add(bridge, name: "ba")
 
+        // iOS 26+ 才有 UIGlassEffect：只有它存在时才启用原生玻璃底栏，
+        // 旧系统保持网页版底栏不变
+        let hasNativeGlass = GlassBackground.supportsNativeGlass
+        DispatchQueue.main.async { model.nativeEnabled = hasNativeGlass }
+        if hasNativeGlass {
+            let script = WKUserScript(
+                source: "window.__baNativeUI = true;",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+            configuration.userContentController.addUserScript(script)
+        }
+        bridge.onUI = { body in
+            DispatchQueue.main.async { model.handleUI(body) }
+        }
+
         let webView = ShellWebView(frame: .zero, configuration: configuration)
         bridge.webView = webView
+        model.webView = webView
         context.coordinator.webView = webView
         context.coordinator.installForegroundRefresh(webView)
         webView.navigationDelegate = context.coordinator

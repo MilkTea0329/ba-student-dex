@@ -1,19 +1,155 @@
 import SwiftUI
+import UIKit
+import WebKit
+import Combine
 
 @main
 struct StudentDexApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .ignoresSafeArea()
                 .background(Color(red: 0.933, green: 0.953, blue: 0.980))
         }
     }
 }
 
+/// 原生导航底栏的状态：由网页通过桥接同步当前 tab / 是否显示
+final class NativeNavModel: ObservableObject {
+    @Published var tab: String = "students"
+    @Published var tabBarVisible: Bool = true
+    @Published var nativeEnabled: Bool = false
+    weak var webView: WKWebView?
+
+    /// 原生底栏点击 → 通知网页切换 tab
+    func select(_ tab: String) {
+        guard nativeEnabled, tab != self.tab else { return }
+        self.tab = tab
+        let js = "window.__baNativeTab && window.__baNativeTab('\(tab)');"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    /// 网页通知：当前 tab 与底栏可见性
+    func handleUI(_ body: [String: Any]) {
+        if let t = body["tab"] as? String { tab = t }
+        if let v = body["visible"] as? Bool { tabBarVisible = v }
+    }
+}
+
 struct RootView: View {
+    @StateObject private var nav = NativeNavModel()
+
     var body: some View {
-        WebShell()
-            .ignoresSafeArea()
+        ZStack(alignment: .bottom) {
+            WebShell(model: nav)
+                .ignoresSafeArea()
+            if nav.nativeEnabled && nav.tabBarVisible {
+                NativeTabBar(model: nav)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: nav.tabBarVisible)
+    }
+}
+
+/// iOS 26 的官方液态玻璃材质：UIGlassEffect + UIVisualEffectView。
+/// 旧系统 / 旧编译器退回系统材质，不会影响构建。
+struct GlassBackground: UIViewRepresentable {
+    static var supportsNativeGlass: Bool {
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) { return true }
+#endif
+        return false
+    }
+
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: nil)
+        view.isUserInteractionEnabled = false
+#if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            let effect = UIGlassEffect()
+            effect.isInteractive = true
+            view.effect = effect
+            return view
+        }
+#endif
+        view.effect = UIBlurEffect(style: .systemChromeMaterial)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIVisualEffectView, context: Context) {}
+}
+
+private struct NavItem: Identifiable {
+    let id: String
+    let title: String
+    let symbol: String
+}
+
+struct NativeTabBar: View {
+    @ObservedObject var model: NativeNavModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let items: [NavItem] = [
+        NavItem(id: "overview", title: "总览", symbol: "calendar"),
+        NavItem(id: "rank", title: "档线", symbol: "chart.bar"),
+        NavItem(id: "notice", title: "公告", symbol: "doc.text"),
+        NavItem(id: "students", title: "学生", symbol: "square.grid.2x2"),
+        NavItem(id: "schools", title: "学院", symbol: "house"),
+        NavItem(id: "favorites", title: "收藏", symbol: "heart"),
+        NavItem(id: "more", title: "更多", symbol: "ellipsis")
+    ]
+
+    private var accent: Color {
+        colorScheme == .dark ? Color(red: 0.42, green: 0.62, blue: 1.0) : Color(red: 0.23, green: 0.48, blue: 0.98)
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(items) { item in
+                Button {
+                    model.select(item.id)
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 19, weight: .semibold))
+                        Text(item.title)
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .foregroundStyle(model.tab == item.id ? accent : Color.secondary)
+                    .background {
+                        if model.tab == item.id {
+                            Capsule()
+                                .fill(Color.white.opacity(colorScheme == .dark ? 0.10 : 0.55))
+                                .overlay(
+                                    Capsule().strokeBorder(
+                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7),
+                                        lineWidth: 0.5
+                                    )
+                                )
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(
+            GlassBackground()
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(
+                    Color.white.opacity(colorScheme == .dark ? 0.16 : 0.7),
+                    lineWidth: 0.8
+                )
+        )
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.5 : 0.16), radius: 18, y: 8)
     }
 }
