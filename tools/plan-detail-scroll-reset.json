@@ -1,0 +1,12 @@
+﻿{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});window.__baNativeUI=true;",
+  "shots": [
+    { "name": "DS1", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}var cards=document.querySelectorAll('.card');cards[0].click();return new Promise(function(r){setTimeout(function(){var d=document.getElementById('detail');d.scrollTop=500;var before=d.scrollTop;document.querySelector('.detail .navbtn.back').click();setTimeout(function(){document.querySelectorAll('.card')[1].click();setTimeout(function(){r({before:before,after:document.getElementById('detail').scrollTop,detailOpen:document.querySelector('.detail.in')!==null,first:document.querySelector('.detail .hero-info h2').textContent,cls:document.body.className,errs:window.__errs})},400)},300)},300)})})()" }
+  ]
+}

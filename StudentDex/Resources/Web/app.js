@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-17 22:30';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-17 22:40';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -2355,6 +2355,8 @@
     state.skillLv = {};
     detailEl.classList.add('in');
     render();
+    // 每次进入详情页都从顶部开始，避免沿用上一个学生详情的滚动位置
+    detailEl.scrollTop = 0;
     try { history.pushState({ detail: id }, ''); } catch (e) { /* file:// */ }
   }
 
