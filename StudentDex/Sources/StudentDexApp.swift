@@ -40,6 +40,10 @@ final class NativeNavModel: ObservableObject {
     @Published var chipsBaseTop: CGFloat = 0
     @Published var chipsBottom: CGFloat = 0
 
+    // 详情页分段标签（吸顶时显示为原生液态玻璃）
+    @Published var detailTabsShow: Bool = false
+    @Published var detailTabsActive: String = "overview"
+
     // 原生提示
     @Published var toastMessage: String? = nil
     private var toastToken: Int = 0
@@ -163,6 +167,9 @@ final class NativeNavModel: ObservableObject {
             if let n = body["safeTop"] as? NSNumber { chipsSafeTop = CGFloat(truncating: n) }
             if let n = body["chipTop"] as? NSNumber { chipsBaseTop = CGFloat(truncating: n) }
             if let n = body["chipBottom"] as? NSNumber { chipsBottom = CGFloat(truncating: n) }
+        } else if action == "detail" {
+            if let v = body["show"] as? Bool { detailTabsShow = v }
+            if let v = body["active"] as? String { detailTabsActive = v }
         }
     }
 
@@ -225,6 +232,15 @@ final class NativeNavModel: ObservableObject {
         }
         webView?.evaluateJavaScript(js, completionHandler: nil)
     }
+
+    func nativeDetailTab(_ tab: String) {
+        let allowed = ["overview", "skills", "stats", "grow", "profile", "voice", "media"]
+        guard allowed.contains(tab) else { return }
+        webView?.evaluateJavaScript(
+            "window.__baNativeDetailTab && window.__baNativeDetailTab('\(tab)');",
+            completionHandler: nil
+        )
+    }
 }
 
 struct RootView: View {
@@ -238,6 +254,11 @@ struct RootView: View {
                 NativeTabBarHost(model: nav)
                     .ignoresSafeArea()
                     .transition(.opacity)
+            }
+            if nav.nativeEnabled && nav.detailTabsShow && !nav.filterPresented && !nav.updatePresented {
+                NativeDetailTabsHost(model: nav)
+                    .ignoresSafeArea()
+                    .zIndex(5)
             }
             if let msg = nav.toastMessage {
                 if #available(iOS 26.0, *) {
@@ -837,5 +858,135 @@ struct NativeChipsBar: View {
         )
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 14, y: 5)
         .padding(.horizontal, 12)
+    }
+}
+
+private struct DetailTabItem: Identifiable {
+    let id: String
+    let title: String
+}
+
+/// 详情页吸顶分段标签：官方 UIGlassEffect 背景 + 原生横向滚动
+struct NativeDetailTabsView: View {
+    @ObservedObject var model: NativeNavModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    private let tabs: [DetailTabItem] = [
+        DetailTabItem(id: "overview", title: "概览"),
+        DetailTabItem(id: "skills", title: "技能"),
+        DetailTabItem(id: "stats", title: "属性"),
+        DetailTabItem(id: "grow", title: "养成"),
+        DetailTabItem(id: "profile", title: "资料"),
+        DetailTabItem(id: "voice", title: "语音"),
+        DetailTabItem(id: "media", title: "影画")
+    ]
+
+    private var accent: Color {
+        colorScheme == .dark ? Color(red: 0.63, green: 0.77, blue: 1.0) : Color(red: 0.23, green: 0.48, blue: 0.98)
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 2) {
+                ForEach(tabs) { tab in
+                    let active = model.detailTabsActive == tab.id
+                    Button {
+                        model.nativeDetailTab(tab.id)
+                    } label: {
+                        Text(tab.title)
+                            .font(.system(size: 13, weight: .bold))
+                            .padding(.horizontal, 10)
+                            .frame(height: 32)
+                            .foregroundStyle(active ? accent : Color.secondary)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(
+                                        active
+                                            ? Color.white.opacity(colorScheme == .dark ? 0.12 : 0.72)
+                                            : Color.clear
+                                    )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(
+                                        active
+                                            ? Color.white.opacity(colorScheme == .dark ? 0.16 : 0.80)
+                                            : Color.clear,
+                                        lineWidth: 0.6
+                                    )
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(3)
+        }
+        .background(
+            GlassBackground(interactive: false)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(
+                    Color.white.opacity(colorScheme == .dark ? 0.16 : 0.70),
+                    lineWidth: 0.8
+                )
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 14, y: 5)
+        .padding(.horizontal, 16)
+    }
+}
+
+final class DetailTabsHostController: UIViewController {
+    var model: NativeNavModel?
+    private var tabsHost: UIHostingController<NativeDetailTabsView>?
+
+    override func loadView() {
+        view = PassThroughView()
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        guard let model = model else { return }
+        let host = UIHostingController(rootView: NativeDetailTabsView(model: model))
+        host.view.backgroundColor = .clear
+        addChild(host)
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
+        tabsHost = host
+        layoutTabs()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutTabs()
+    }
+
+    private func layoutTabs() {
+        guard let host = tabsHost else { return }
+        let webSafeTop = model?.chipsSafeTop ?? 0
+        let safeTop = webSafeTop > 0 ? webSafeTop : view.safeAreaInsets.top
+        host.view.frame = CGRect(x: 0, y: safeTop + 16, width: view.bounds.width, height: 38)
+    }
+
+    func refresh() {
+        layoutTabs()
+    }
+}
+
+struct NativeDetailTabsHost: UIViewControllerRepresentable {
+    @ObservedObject var model: NativeNavModel
+
+    func makeUIViewController(context: Context) -> DetailTabsHostController {
+        let vc = DetailTabsHostController()
+        vc.model = model
+        return vc
+    }
+
+    func updateUIViewController(_ vc: DetailTabsHostController, context: Context) {
+        vc.model = model
+        vc.refresh()
     }
 }

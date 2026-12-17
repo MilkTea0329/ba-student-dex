@@ -1395,3 +1395,6 @@ body.native-tabbar .tabbar { display: none !important; }
 
 /* 原生液态玻璃筛选条生效时，网页 chiprow 只保留占位高度 */
 body.native-chips .chiprow { visibility: hidden; }
+
+/* 详情页吸顶时隐藏网页分段标签，由原生液态玻璃分段标签接管 */
+body.native-detail-stuck .detail .segwrap { visibility: hidden; }

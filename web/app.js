@@ -4,7 +4,7 @@
 
   const APP_NAME = '什亭之匣';
   const APP_VERSION = 'V1.0.3';
-  const BUILD_TAG = '2026-12-17 00:40';   // 每次发版更新，用于排查「装的是哪一版」
+  const BUILD_TAG = '2026-12-17 22:30';   // 每次发版更新，用于排查「装的是哪一版」
 
   // 内置数据（打包进 App），联网同步到的新学生会追加到这里
   const INDEX = (window.BA_INDEX || []).slice();
@@ -2240,6 +2240,41 @@
     } catch (e) { /* ignore */ }
   }
 
+  let nativeDetailQueued = false;
+  let nativeDetailLastKey = '';
+
+  function scheduleNativeDetail() {
+    if (!window.__baNativeUI || nativeDetailQueued) return;
+    nativeDetailQueued = true;
+    requestAnimationFrame(function () {
+      nativeDetailQueued = false;
+      notifyNativeDetail();
+    });
+  }
+
+  function notifyNativeDetail() {
+    if (!window.__baNativeUI) return;
+    let show = false;
+    if (state.detail) {
+      const segwrap = detailEl.querySelector('.segwrap');
+      if (segwrap) {
+        let safeTop = 0;
+        try { safeTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-t')) || 0; } catch (e) {}
+        show = segwrap.getBoundingClientRect().top <= safeTop + 9;
+      }
+    }
+    const active = state.detailTab || 'overview';
+    const key = (state.detail ? '1' : '0') + '|' + (show ? '1' : '0') + '|' + active;
+    if (key === nativeDetailLastKey) return;
+    nativeDetailLastKey = key;
+    document.body.classList.toggle('native-detail-stuck', show);
+    try {
+      window.webkit.messageHandlers.ba.postMessage({
+        op: 'ui', action: 'detail', show: show, active: active
+      });
+    } catch (e) { /* ignore */ }
+  }
+
   function chrome() {
     if (state.detail) { topbar.style.display = 'none'; tabbar.style.display = 'none'; }
     else { topbar.style.display = ''; tabbar.style.display = ''; }
@@ -2295,6 +2330,7 @@
       window.scrollTo(0, 0);
     }
     scheduleNativeChips();
+    scheduleNativeDetail();
   }
 
   function rerenderBody() {
@@ -2308,6 +2344,7 @@
     } else {
       render();
     }
+    scheduleNativeDetail();
   }
 
   /* ------------------------------------------------------------- navigation */
@@ -3102,6 +3139,12 @@
       const btn = selector ? document.querySelector(selector) : null;
       if (btn) btn.click();
     };
+    window.__baNativeDetailTab = function (tab) {
+      if (['overview', 'skills', 'stats', 'grow', 'profile', 'voice', 'media'].indexOf(tab) < 0) return;
+      const btn = document.querySelector('.detail .segwrap [data-act="dt"][data-t="' + tab + '"]');
+      if (btn) btn.click();
+    };
+    detailEl.addEventListener('scroll', scheduleNativeDetail, { passive: true });
     render();
     const boot = document.getElementById('boot');
     if (boot) boot.remove();

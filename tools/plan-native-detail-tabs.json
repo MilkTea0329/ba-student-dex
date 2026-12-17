@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:8123/_test-update.html",
+  "width": 390,
+  "height": 844,
+  "dpr": 2,
+  "outDir": "shots/reg",
+  "preScript": "window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(e.message)});window.__baNativeUI=true;",
+  "shots": [
+    { "name": "NDT1-open", "wait": 3500, "after": 300,
+      "js": "(function(){var m=document.getElementById('update-modal');if(m){var b=document.querySelector('[data-act=modal-close]');if(b)b.click();}document.documentElement.style.setProperty('--safe-t','59px');window.__msgs=[];var h=window.webkit.messageHandlers.ba;h.postMessage=function(msg){window.__msgs.push(JSON.parse(JSON.stringify(msg)));};var c=document.querySelector('.card');if(c)c.click();return new Promise(function(r){setTimeout(function(){r({detail:!!document.querySelector('.detail.in'),segTop:Math.round(document.querySelector('.detail .segwrap').getBoundingClientRect().top),msgs:window.__msgs.filter(function(x){return x.action==='detail'})})},400)})})()" },
+    { "name": "NDT2-scroll", "after": 600, "wait": 100,
+      "js": "(function(){var d=document.getElementById('detail');d.scrollTop=600;return new Promise(function(r){setTimeout(function(){r({scrollTop:d.scrollTop,segTop:Math.round(document.querySelector('.detail .segwrap').getBoundingClientRect().top),cls:document.body.className,msgs:window.__msgs.filter(function(x){return x.action==='detail'})})},400)})})()" },
+    { "name": "NDT3-tab", "after": 600, "wait": 100,
+      "js": "(function(){window.__baNativeDetailTab('skills');return new Promise(function(r){setTimeout(function(){r({tabOn:(document.querySelector('.detail .segwrap .on')||{}).textContent,cls:document.body.className,msgs:window.__msgs.filter(function(x){return x.action==='detail'}).slice(-2),errs:window.__errs})},500)})})()" }
+  ]
+}
